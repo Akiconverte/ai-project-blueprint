@@ -1,8 +1,8 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { RefreshCcw, MonitorCheck } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
@@ -13,14 +13,10 @@ import type { SessionSummary } from "@/lib/automation-types";
 
 export const Route = createFileRoute("/extension")({
   head: () => ({
-    meta: [
-      { title: "Painel da Extensão — Cookie Vault" },
-    ],
+    meta: [{ title: "Painel da Extensão — Cookie Vault" }],
   }),
   component: () => <AuthGate>{(email) => <ExtensionPage email={email} />}</AuthGate>,
 });
-
-import { useEffect } from "react";
 
 function ExtensionPage({ email }: { email: string | undefined }) {
   const listFn = useServerFn(listSessions);
@@ -35,6 +31,7 @@ function ExtensionPage({ email }: { email: string | undefined }) {
   const sessionsQuery = useQuery<SessionSummary[]>({
     queryKey: ["sessions"],
     queryFn: () => listFn(),
+    enabled: isMounted,
   });
 
   const sessions = sessionsQuery.data ?? [];
@@ -47,14 +44,18 @@ function ExtensionPage({ email }: { email: string | undefined }) {
         setIsSyncing(false);
         toast.success("Sincronização enviada para a extensão.");
       }, 1000);
-    } catch (e) {
+    } catch {
       setIsSyncing(false);
       toast.error("Erro ao enviar comando para a extensão.");
     }
   };
 
   if (!isMounted) {
-    return null; // Prevents hydration mismatch by deferring render to the client
+    return (
+      <AppShell title="Painel da Extensão" subtitle="Carregando..." {...(email !== undefined ? { email } : {})}>
+        <div className="flex h-40 items-center justify-center text-muted-foreground">Carregando painel...</div>
+      </AppShell>
+    );
   }
 
   return (
@@ -70,7 +71,7 @@ function ExtensionPage({ email }: { email: string | undefined }) {
       }
     >
       <div className="mx-auto max-w-xl space-y-6">
-        
+
         {/* Status Card */}
         <div className="flex items-center gap-4 rounded-xl border border-green-500/20 bg-green-500/10 p-6">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-500/20 text-green-500">
@@ -107,9 +108,8 @@ function ExtensionPage({ email }: { email: string | undefined }) {
             <h3 className="font-medium">Injetar Sessão (Slot)</h3>
             <p className="text-sm text-muted-foreground">Selecione o slot salvo que a extensão deve utilizar na próxima ação.</p>
           </div>
-          
-          <select 
-            value={slot} 
+          <select
+            value={slot}
             onChange={(e) => setSlot(e.target.value)}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:ring-2 focus:ring-ring focus:outline-none"
           >
@@ -124,7 +124,7 @@ function ExtensionPage({ email }: { email: string | undefined }) {
             )}
           </select>
         </div>
-        
+
         {/* Actions */}
         <div className="flex justify-end gap-3 pt-4">
           <Button variant="default" onClick={handleSync} disabled={isSyncing} className="w-full sm:w-auto">
