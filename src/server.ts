@@ -223,14 +223,14 @@ export default {
 
         if (request.method === "GET") {
           try {
-            const resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&is.deleted_at=null&order=created_at.asc`, {
+            const resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`, {
               headers: {
                 apikey: SUPABASE_SECRET,
                 Authorization: `Bearer ${SUPABASE_SECRET}`,
               },
             });
             const data = await resp.json();
-            return new Response(JSON.stringify({ success: true, sessions: data || [] }), {
+            return new Response(JSON.stringify({ success: true, sessions: Array.isArray(data) ? data : [] }), {
               status: 200,
               headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
             });
