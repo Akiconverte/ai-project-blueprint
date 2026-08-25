@@ -30,7 +30,7 @@ interface UserItem {
   role: string;
 }
 
-export const Route = createFileRoute("/users" as any)({
+export const Route = createFileRoute("/users")({
   head: () => ({
     meta: [
       { title: "Gerenciar Usuários & Prazos — Aki Pro" },
