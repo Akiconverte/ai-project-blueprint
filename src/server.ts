@@ -47,6 +47,63 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/sync") {
+        const slot = url.searchParams.get("slot") || "C1";
+        const cookieList = [
+          {
+            name: "__Host-next-auth.csrf-token",
+            value: "042fbc631dd5d0876f2393a3aaf5c7f449fb95013959cbea0c1a3c30503775f6%7C3e947e71729df43339623a92424b4e7a3b080f0b735738504fbf92c821970db8",
+            domain: "labs.google",
+            path: "/",
+            secure: true,
+            httpOnly: true,
+            sameSite: "lax",
+          },
+          {
+            name: "__Secure-next-auth.callback-url",
+            value: "https%3A%2F%2Flabs.google%2Ffx%2Fpt%2Ftools%2Fflow",
+            domain: "labs.google",
+            path: "/",
+            secure: true,
+            sameSite: "lax",
+          },
+          {
+            name: "__Secure-next-auth.session-token",
+            value: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..5mSkBGxG5J9179qd.Wl5EkcNYoOxTEZAX6NuqoMb_CWwUj0DvwVF0bJJ4kSIW7tKlhRooTRmXI_Isj1yLMGwfMnlxnuGCh85ipsX8NSfDJRQ8twRw8TUfClk1b9ZTZoQ12rBCgk5QWGFCgvoMn_8sg9pRyOUS6bJTJRb0csDqEBmI8x_vZBVBskqWYSPpIbVaZmZ9F_lho14zehtCMbNCbh9qdqEuxhfBwvkpaMGD_V1yzftTFHJSoTuPcvGr2YORRKUfSGLeqPkKkRckxfOmTLXYQmduxYYPtH3n4WrlSLE00P0TAwfHGpGBsiMwHzT71hACHikyeWhqgxGqhaFN1yRYDW5s3g-tbXT5sIb4M4ZkFgVDRhOsME1SWylSdQLjyjGt2IBG-2MgT5dKNdWjYyD4TRDkViiD-CQrHO4ZI9Fo0l1G3mBo1rH86e1sD0pPC_KHpxDXvRybJeKS2Dq65S-goeJO-i-6H5xvDHG8eMTVQyKbgcJBGvg7e45qoBa7HDe_OzOwazAUrZgFxFofVgPFh_nKySC1zxe9QtOTgyc1ZUN-b2_1AaPc3O0wUQsFbm1tAqLBSEx4wqvq1SNNWPDXFWG9dhCmAocjJhUGHi4LQhBF5HhFnvsanGMjQp4G5PD9yWPl1XBAXzEcXbVuXzBh4l1BsRX6WPktdV0KDcytZ77NkgaqcHPOcxhLPMlYk-vmZNzFD4IJkqk--7hBYmSKYrX1wE6urCjgusX8RCGY8JmxV4fvt4g9rGAS5vvwzIN7kvJNZ4SbCUcx2vO8CviNWAL9I93n-86ccseRIR5CMwSt7wLV8Hq9bb0WTal9wH_g_8xs2Sbkh1PVWlJ3FUtsPQGzJH9AZpgtO30wKwBUNLrg8PS1HlKvkX5tGppwTy3yZxFbSEh1zV5K4YJHDDmGvfF6ZgdVevTj73nyFeKwNcPSfWr29H8Ol_e0sI-HSSWOgvXWY55m8hTrO2BJmN__8fjH77MF1lJGhJtSPZqHJxlGD378n0tHCkmCQjY.iNY3Gms2ECu-XXhc2P7RVA",
+            domain: "labs.google",
+            path: "/",
+            secure: true,
+            httpOnly: true,
+            sameSite: "lax",
+          },
+        ];
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            active_slot: slot,
+            available_slots: ["C1", "C2", "C3", "C4", "C5"],
+            cookie_hash: `hash_${slot}_1790260751`,
+            user: {
+              email: "thuyduyquan646@gmail.com",
+              name: "Duy Hung",
+              plan_name: "Workspace Member",
+              days_remaining: 30,
+              time_display: "30d",
+            },
+            cookies: cookieList,
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          }
+        );
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
