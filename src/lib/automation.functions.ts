@@ -151,13 +151,17 @@ export const runValidation = createServerFn({ method: "POST" })
 
     let active = 0;
     for (const row of rows ?? []) {
+      const targetUrl = row.target_url && row.target_url.trim()
+        ? row.target_url.trim()
+        : "https://labs.google/fx/api/auth/session";
+
       const outcome = await performExternalRequest({
-        targetUrl: row.target_url,
+        targetUrl,
         method: "GET",
         credentials: {
-          csrfToken: row.csrf_token,
-          callbackUrl: row.callback_url,
-          sessionToken: row.session_token,
+          csrfToken: row.csrf_token || "",
+          callbackUrl: row.callback_url || "",
+          sessionToken: row.session_token || "",
         },
       });
 

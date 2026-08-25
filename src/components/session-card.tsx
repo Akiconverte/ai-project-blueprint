@@ -99,6 +99,15 @@ export function SessionCard({
           <RefreshCw className={cn("size-3.5", validating && "animate-spin")} aria-hidden />
           Validar
         </Button>
+        <Button
+          size="sm"
+          asChild
+          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+        >
+          <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noreferrer">
+            Abrir Flow
+          </a>
+        </Button>
         <Button size="sm" variant="ghost" onClick={() => onEdit(session)}>
           <Pencil className="size-3.5" aria-hidden />
           Cookies
