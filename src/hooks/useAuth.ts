@@ -17,14 +17,47 @@ export function useAuth(): AuthState {
   });
 
   useEffect(() => {
-    // Register the listener before the initial read so a token refresh landing
-    // mid-hydration cannot be missed.
+    // 1. Tenta recuperar sessão salva no localStorage (fallback rápido para evitar blank screen)
+    try {
+      const raw = localStorage.getItem("aki_pro_supabase_auth_token");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const storedUser = parsed?.user || parsed?.currentSession?.user;
+        if (storedUser?.email) {
+          setState({
+            session: parsed.currentSession || null,
+            user: storedUser as User,
+            loading: false,
+          });
+        }
+      }
+    } catch (_e) {}
+
+    // 2. Registra listener oficial do Supabase Auth
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      setState({ session, user: session?.user ?? null, loading: false });
+      if (session?.user) {
+        setState({ session, user: session.user, loading: false });
+      } else {
+        // Se deslogou pelo Supabase, verifica se ainda há token local antes de limpar
+        try {
+          const raw = localStorage.getItem("aki_pro_supabase_auth_token");
+          if (!raw) {
+            setState({ session: null, user: null, loading: false });
+          }
+        } catch (_e) {
+          setState({ session: null, user: null, loading: false });
+        }
+      }
     });
 
+    // 3. Lê sessão inicial do Supabase
     void supabase.auth.getSession().then(({ data }) => {
-      setState({ session: data.session, user: data.session?.user ?? null, loading: false });
+      if (data.session?.user) {
+        setState({ session: data.session, user: data.session.user, loading: false });
+      } else {
+        // Mantém o estado se já tiver recuperado do localStorage
+        setState((prev) => (prev.user ? prev : { session: null, user: null, loading: false }));
+      }
     });
 
     return () => subscription.subscription.unsubscribe();
