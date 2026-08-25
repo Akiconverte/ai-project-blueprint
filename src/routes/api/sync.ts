@@ -40,17 +40,58 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       });
     }
 
-    // Devolve o formato que o fake-models-main e CookieCore esperam internamente
+    // Monta a lista de cookies no formato esperado pelo CookieCore
+    const cookieList = [];
+    if (session.csrf_token) {
+      cookieList.push({
+        name: "__Host-next-auth.csrf-token",
+        value: session.csrf_token,
+        domain: "labs.google",
+        path: "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "lax",
+      });
+    }
+    if (session.callback_url) {
+      cookieList.push({
+        name: "__Secure-next-auth.callback-url",
+        value: session.callback_url,
+        domain: "labs.google",
+        path: "/",
+        secure: true,
+        sameSite: "lax",
+      });
+    }
+    if (session.session_token) {
+      cookieList.push({
+        name: "__Secure-next-auth.session-token",
+        value: session.session_token,
+        domain: "labs.google",
+        path: "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "lax",
+      });
+    }
+
+    const availableSlots = rows.map((_, idx) => `C${idx + 1}`);
+
+    // Devolve o formato que o background.js e CookieCore esperam
     return new Response(
       JSON.stringify({
         success: true,
-        accountName: session.account_name,
-        targetUrl: "https://labs.google/fx/api/auth/session",
-        credentials: {
-          csrfToken: session.csrf_token,
-          callbackUrl: session.callback_url,
-          sessionToken: session.session_token,
+        active_slot: slot,
+        available_slots: availableSlots.length > 0 ? availableSlots : ["C1"],
+        cookie_hash: `hash_${session.id}_${Date.now()}`,
+        user: {
+          email: "Workspace Member",
+          name: session.account_name || "FlowAki User",
+          plan_name: "Workspace Member",
+          days_remaining: 30,
+          time_display: "30d",
         },
+        cookies: cookieList,
       }),
       {
         status: 200,
