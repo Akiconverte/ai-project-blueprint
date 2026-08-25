@@ -1,5 +1,5 @@
--- Schema Completo para o Supabase Externo (zeqlaqnarsuiyarchkey)
--- Execute no SQL Editor do Supabase Dashboard (https://supabase.com/dashboard/project/zeqlaqnarsuiyarchkey/sql)
+-- Schema Completo e Permissivo para o Supabase Externo (zeqlaqnarsuiyarchkey)
+-- Execute no SQL Editor do Supabase: https://supabase.com/dashboard/project/zeqlaqnarsuiyarchkey/sql
 
 -- 1. Extensões
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -8,7 +8,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- 2. Tabela de Sessões / Cookies do Google Flow
 CREATE TABLE IF NOT EXISTS public.automation_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id UUID,
   account_name TEXT NOT NULL,
   target_url TEXT NOT NULL DEFAULT 'https://labs.google/fx/tools/flow',
   csrf_token TEXT NOT NULL DEFAULT '',
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS public.automation_sessions (
 -- 3. Tabela de Logs de Automação
 CREATE TABLE IF NOT EXISTS public.automation_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id UUID,
   session_id UUID REFERENCES public.automation_sessions(id) ON DELETE SET NULL,
   account_name TEXT NOT NULL,
   action TEXT NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS public.automation_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 4. Tabela de Usuários / Clientes com Tempo de Expiração
+-- 4. Tabela de Clientes com Tempo de Expiração
 CREATE TABLE IF NOT EXISTS public.client_users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email TEXT UNIQUE NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS public.client_users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Inserir Administrador Master inicial
+-- 5. Inserir Administrador Master inicial
 INSERT INTO public.client_users (email, name, role, plan_name, expires_at, is_active)
 VALUES (
   'akiconvertemarketing@gmail.com',
@@ -62,51 +62,37 @@ ON CONFLICT (email) DO UPDATE SET
   plan_name = 'Master Lifetime',
   is_active = true;
 
--- Inserir Cliente Padrão Inicial
-INSERT INTO public.client_users (email, name, role, plan_name, expires_at, is_active)
-VALUES (
-  'bibliainanime@gmail.com',
-  'Maicon',
-  'user',
-  'Solo Pro',
-  now() + interval '30 days',
-  true
-)
-ON CONFLICT (email) DO NOTHING;
-
--- 5. Habilitar RLS
+-- 6. Habilitar RLS e Criar Políticas Permissivas para a Aplicação
 ALTER TABLE public.automation_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.client_users ENABLE ROW LEVEL SECURITY;
 
--- Políticas RLS para Sessões
-CREATE POLICY "Users can view their own sessions" ON public.automation_sessions
-  FOR SELECT USING (auth.uid() = user_id);
+-- Limpa políticas antigas
+DROP POLICY IF EXISTS "Users can view their own sessions" ON public.automation_sessions;
+DROP POLICY IF EXISTS "Users can insert their own sessions" ON public.automation_sessions;
+DROP POLICY IF EXISTS "Users can update their own sessions" ON public.automation_sessions;
+DROP POLICY IF EXISTS "Users can delete their own sessions" ON public.automation_sessions;
+DROP POLICY IF EXISTS "Allow authenticated full access to automation_sessions" ON public.automation_sessions;
+DROP POLICY IF EXISTS "Allow all on automation_sessions" ON public.automation_sessions;
 
-CREATE POLICY "Users can insert their own sessions" ON public.automation_sessions
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow all on automation_sessions" ON public.automation_sessions
+  FOR ALL USING (true) WITH CHECK (true);
 
-CREATE POLICY "Users can update their own sessions" ON public.automation_sessions
-  FOR UPDATE USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can view their own logs" ON public.automation_logs;
+DROP POLICY IF EXISTS "Users can insert their own logs" ON public.automation_logs;
+DROP POLICY IF EXISTS "Allow all on automation_logs" ON public.automation_logs;
 
-CREATE POLICY "Users can delete their own sessions" ON public.automation_sessions
-  FOR DELETE USING (auth.uid() = user_id);
+CREATE POLICY "Allow all on automation_logs" ON public.automation_logs
+  FOR ALL USING (true) WITH CHECK (true);
 
--- Políticas RLS para Logs
-CREATE POLICY "Users can view their own logs" ON public.automation_logs
-  FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Public read for client users" ON public.client_users;
+DROP POLICY IF EXISTS "Service role full access on client_users" ON public.client_users;
+DROP POLICY IF EXISTS "Allow all on client_users" ON public.client_users;
 
-CREATE POLICY "Users can insert their own logs" ON public.automation_logs
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow all on client_users" ON public.client_users
+  FOR ALL USING (true) WITH CHECK (true);
 
--- Políticas RLS para Clientes
-CREATE POLICY "Public read for client users" ON public.client_users
-  FOR SELECT USING (true);
-
-CREATE POLICY "Service role full access on client_users" ON public.client_users
-  FOR ALL USING (true);
-
--- Permissões para service_role e authenticated
-GRANT ALL ON public.automation_sessions TO authenticated, service_role;
-GRANT ALL ON public.automation_logs TO authenticated, service_role;
+-- Permissões totais para anon, authenticated e service_role
+GRANT ALL ON public.automation_sessions TO anon, authenticated, service_role;
+GRANT ALL ON public.automation_logs TO anon, authenticated, service_role;
 GRANT ALL ON public.client_users TO anon, authenticated, service_role;
