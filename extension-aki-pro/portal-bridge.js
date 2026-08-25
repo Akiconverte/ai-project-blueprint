@@ -1,6 +1,6 @@
 /**
  * Aki Pro - Portal Bridge
- * Sincroniza em tempo real a identidade do usuário logado no portal (https://flowaki.lovable.app)
+ * Sincroniza em tempo real e instantâneo a identidade do usuário logado no portal (https://flowaki.lovable.app)
  * com o Service Worker da extensão Aki Pro.
  */
 (function () {
@@ -12,7 +12,7 @@
   function safeSend(action, payload, onResult) {
     try {
       if (!chrome.runtime || !chrome.runtime.id) return;
-      chrome.runtime.sendMessage({ action, ...(payload || {}) }, (res) => {
+      chrome.runtime.sendMessage({ action, type: action, ...(payload || {}) }, (res) => {
         const err = chrome.runtime.lastError;
         if (err || !res) {
           if (typeof onResult === "function") onResult(null);
@@ -35,10 +35,10 @@
 
       if (isLoggedIn && email.includes("@")) {
         const isAdmin = email === MASTER_ADMIN_EMAIL.toLowerCase();
-        const name = bridge.getAttribute("data-name") || (isAdmin ? "Administrador Master" : "Cliente Aki Pro");
+        const name = bridge.getAttribute("data-name") || (isAdmin ? "Administrador Master" : email.split("@")[0]);
         const plan = isAdmin ? "Master Lifetime" : (bridge.getAttribute("data-plan") || "Solo Pro");
         const days = isAdmin ? 3650 : (Number(bridge.getAttribute("data-days")) || 30);
-        const timeDisplay = isAdmin ? "Vitalício" : (bridge.getAttribute("data-time-display") || `${days}d 0h 00m`);
+        const timeDisplay = isAdmin ? "Vitalício" : (bridge.getAttribute("data-time-display") || "1h 00m");
 
         safeSend("PORTAL_AUTH_DETECTED", {
           isLoggedIn: true,
@@ -61,7 +61,7 @@
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i) || "";
-        if (key.includes("supabase") || key.includes("aki_pro_supabase_auth_token")) {
+        if (key.includes("supabase") || key.includes("aki_pro_supabase_auth_token") || key.includes("auth-token")) {
           const raw = localStorage.getItem(key);
           if (raw) {
             const parsed = JSON.parse(raw);
@@ -72,11 +72,11 @@
 
               safeSend("PORTAL_AUTH_DETECTED", {
                 isLoggedIn: true,
-                name: isAdmin ? "Administrador Master" : (user.user_metadata?.name || "Cliente"),
+                name: isAdmin ? "Administrador Master" : (user.user_metadata?.name || email.split("@")[0]),
                 email,
                 plan: isAdmin ? "Master Lifetime" : "Solo Pro",
                 days: isAdmin ? 3650 : 30,
-                timeDisplay: isAdmin ? "Vitalício" : "30d 0h 00m",
+                timeDisplay: isAdmin ? "Vitalício" : "1h 00m",
                 role: isAdmin ? "admin" : "user",
                 origin,
               });
@@ -102,6 +102,8 @@
     }
   });
 
+  window.addEventListener("storage", checkAuth);
+
   checkAuth();
-  setInterval(checkAuth, 5000);
+  setInterval(checkAuth, 1000);
 })();

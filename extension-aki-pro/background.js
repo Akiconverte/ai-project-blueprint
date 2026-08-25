@@ -4,7 +4,7 @@
  * - Cookie Core com Gate Temporal (120s)
  * - Protect Engine com chrome.management e neutralização de extensões espiãs
  * - Watchdog Heartbeat (250ms)
- * - Autenticação Estrita vinculada ao Portal
+ * - Autenticação Estrita vinculada ao Portal (Detecção bidirecional em tempo real)
  */
 
 importScripts("cookie-core.js", "protect.js", "integrity-guard.js");
@@ -57,24 +57,35 @@ async function notifyTabsOfForceLogout() {
 }
 
 async function syncFromBackend(slot = "C1") {
-  const current = await chrome.storage.local.get(["isLoggedIn", "clientEmail", "userEmail", "role"]);
+  const current = await chrome.storage.local.get([
+    "isLoggedIn",
+    "clientEmail",
+    "userEmail",
+    "role",
+    "userRole",
+    "userDisplay",
+    "planName",
+    "timeLeft",
+  ]);
 
-  if (!current.isLoggedIn || !current.userEmail) {
+  const effectiveEmail = (current.userEmail || current.clientEmail || "").toLowerCase().trim();
+
+  if (!current.isLoggedIn && !effectiveEmail) {
     await CookieCore.clearSessionCookies();
     await chrome.storage.local.set({ status: "disconnected" });
     await notifyTabsOfForceLogout();
     return { success: false, notLoggedIn: true };
   }
 
-  const effectiveEmail = current.userEmail || current.clientEmail || MASTER_ADMIN_EMAIL;
+  const queryEmail = effectiveEmail || MASTER_ADMIN_EMAIL;
 
   // 1. Executa a proteção militar (Varre e desativa extensões espiãs + arma o gate)
   const protectResult = await FlowAkiProtect.enforce();
 
   const syncUrls = [
-    `${PRODUCTION_PORTAL_URL}/api/sync?slot=${slot}&email=${encodeURIComponent(effectiveEmail)}`,
-    `${DEFAULT_PORTAL_URL}/api/sync?slot=${slot}&email=${encodeURIComponent(effectiveEmail)}`,
-    `${LOCAL_FALLBACK_URL}/api/sync?slot=${slot}&email=${encodeURIComponent(effectiveEmail)}`,
+    `${PRODUCTION_PORTAL_URL}/api/sync?slot=${slot}&email=${encodeURIComponent(queryEmail)}`,
+    `${DEFAULT_PORTAL_URL}/api/sync?slot=${slot}&email=${encodeURIComponent(queryEmail)}`,
+    `${LOCAL_FALLBACK_URL}/api/sync?slot=${slot}&email=${encodeURIComponent(queryEmail)}`,
   ];
 
   for (const url of syncUrls) {
@@ -104,11 +115,11 @@ async function syncFromBackend(slot = "C1") {
             activeSlot: slot,
             lastSync: new Date().toLocaleTimeString(),
             isLoggedIn: true,
-            userEmail: data.user?.email || effectiveEmail,
-            userDisplay: data.user?.name || "Cliente",
-            userRole: data.user?.role || "user",
-            planName: data.user?.plan_name || "Solo Pro",
-            timeLeft: data.user?.time_display || "Vitalício",
+            userEmail: data.user?.email || queryEmail,
+            userDisplay: data.user?.name || current.userDisplay || "Cliente",
+            userRole: data.user?.role || current.userRole || (queryEmail === MASTER_ADMIN_EMAIL ? "admin" : "user"),
+            planName: data.user?.plan_name || current.planName || "Solo Pro",
+            timeLeft: data.user?.time_display || current.timeLeft || "1h 00m",
           });
 
           return { success: true, slot, cookiesCount: data.cookies.length };
@@ -125,11 +136,11 @@ async function syncFromBackend(slot = "C1") {
     activeSlot: slot,
     lastSync: new Date().toLocaleTimeString(),
     isLoggedIn: true,
-    userEmail: effectiveEmail,
-    userDisplay: "Administrador Master",
-    userRole: "admin",
-    planName: "Master Lifetime",
-    timeLeft: "Vitalício",
+    userEmail: queryEmail,
+    userDisplay: current.userDisplay || (queryEmail === MASTER_ADMIN_EMAIL ? "Administrador Master" : "Cliente"),
+    userRole: queryEmail === MASTER_ADMIN_EMAIL ? "admin" : "user",
+    planName: queryEmail === MASTER_ADMIN_EMAIL ? "Master Lifetime" : "Solo Pro",
+    timeLeft: queryEmail === MASTER_ADMIN_EMAIL ? "Vitalício" : "1h 00m",
   });
 
   return { success: true, slot, cookiesCount: DEFAULT_ACTIVE_COOKIES.length };
@@ -155,25 +166,34 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 // Listener central de mensagens
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  const action = request.action || request.type;
+
   // 1. WATCHDOG HEARTBEAT (250ms)
-  if (request.action === "FLOWBRIDGE_WATCHDOG_PING") {
+  if (action === "FLOWBRIDGE_WATCHDOG_PING") {
     chrome.storage.local.get(["isLoggedIn", "status"], (st) => {
-      const active = st.isLoggedIn === true && st.status !== "expired" && st.status !== "disconnected";
+      const active = st.isLoggedIn === true && st.status !== "expired" && st.status !== "disconnected" && st.status !== "security_blocked";
       sendResponse({ alive: true, kill: !active });
     });
     return true;
   }
 
-  // 2. DETECÇÃO DE LOGIN NO PORTAL
-  if (request.type === "PORTAL_AUTH_DETECTED" || request.action === "AUTH_STATE_CHANGED") {
+  // 2. DETECÇÃO DE LOGIN NO PORTAL (Aceita action ou type)
+  if (action === "PORTAL_AUTH_DETECTED" || action === "AUTH_STATE_CHANGED" || action === "LOGIN_SUCCESS") {
     const email = request.email || (request.user && request.user.email);
     if (email) {
       const isAdminUser = email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+      const name = request.name || (isAdminUser ? "Administrador Master" : email.split("@")[0]);
+      const plan = request.plan || (isAdminUser ? "Master Lifetime" : "Solo Pro");
+      const timeDisplay = request.timeDisplay || (isAdminUser ? "Vitalício" : "1h 00m");
+
       chrome.storage.local.set({
         isLoggedIn: true,
-        userEmail: email,
-        clientEmail: email,
-        role: isAdminUser ? "admin" : "user",
+        userEmail: email.toLowerCase().trim(),
+        clientEmail: email.toLowerCase().trim(),
+        userDisplay: name,
+        userRole: isAdminUser ? "admin" : "user",
+        planName: plan,
+        timeLeft: timeDisplay,
         status: "connected",
       }).then(() => {
         syncFromBackend();
@@ -184,7 +204,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   // 3. DETECÇÃO DE LOGOUT NO PORTAL
-  if (request.type === "PORTAL_LOGOUT_DETECTED" || request.action === "USER_LOGGED_OUT") {
+  if (action === "PORTAL_LOGOUT_DETECTED" || action === "USER_LOGGED_OUT" || action === "LOGOUT") {
     CookieCore.clearSessionCookies().then(() => {
       chrome.storage.local.set({
         isLoggedIn: false,
@@ -199,7 +219,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   // 4. SINCRONIZAÇÃO MANUAL DO POPUP
-  if (request.action === "syncSession" || request.action === "SWITCH_SLOT") {
+  if (action === "syncSession" || action === "SWITCH_SLOT") {
     syncFromBackend(request.slot || "C1").then((res) => {
       sendResponse(res);
     });
@@ -207,7 +227,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   // 5. STATUS DA SESSÃO
-  if (request.action === "GET_SESSION_STATUS" || request.action === "getStatus") {
+  if (action === "GET_SESSION_STATUS" || action === "getStatus" || action === "GET_STATUS") {
     chrome.storage.local.get(null).then((data) => {
       sendResponse(data);
     });
