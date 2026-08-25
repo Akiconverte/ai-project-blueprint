@@ -101,12 +101,15 @@ export function SessionCard({
         </Button>
         <Button
           size="sm"
-          asChild
-          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+          onClick={() => {
+            window.postMessage({ type: "FLOWAKI_LAUNCH_FLOW" }, "*");
+            setTimeout(() => {
+              window.open("https://labs.google/fx/tools/flow", "_blank");
+            }, 300);
+          }}
         >
-          <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noreferrer">
-            Abrir Flow
-          </a>
+          Abrir Flow
         </Button>
         <Button size="sm" variant="ghost" onClick={() => onEdit(session)}>
           <Pencil className="size-3.5" aria-hidden />

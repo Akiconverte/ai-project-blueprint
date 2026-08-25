@@ -84,13 +84,16 @@ function Dashboard({ email }: { email: string | undefined }) {
       actions={
         <div className="flex items-center gap-2">
           <Button
-            asChild
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition-all"
+            onClick={() => {
+              window.postMessage({ type: "FLOWAKI_LAUNCH_FLOW" }, "*");
+              setTimeout(() => {
+                window.open("https://labs.google/fx/tools/flow", "_blank");
+              }, 300);
+            }}
           >
-            <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noreferrer">
-              <PlayCircle className="mr-2 size-4" aria-hidden />
-              Abrir Flow Workspace
-            </a>
+            <PlayCircle className="mr-2 size-4" aria-hidden />
+            Abrir Flow Workspace
           </Button>
           <Button variant="outline" onClick={() => validateAll.mutate()} disabled={validateAll.isPending}>
             Validar todas
@@ -114,14 +117,17 @@ function Dashboard({ email }: { email: string | undefined }) {
             </p>
           </div>
           <Button
-            asChild
             size="lg"
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md shadow-emerald-950/50"
+            onClick={() => {
+              window.postMessage({ type: "FLOWAKI_LAUNCH_FLOW" }, "*");
+              setTimeout(() => {
+                window.open("https://labs.google/fx/tools/flow", "_blank");
+              }, 300);
+            }}
           >
-            <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noreferrer">
-              <PlayCircle className="mr-2 size-5" />
-              Open Flow Workspace
-            </a>
+            <PlayCircle className="mr-2 size-5" />
+            Open Flow Workspace
           </Button>
         </CardContent>
       </Card>
