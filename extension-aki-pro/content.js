@@ -1,8 +1,113 @@
-﻿(function () {
-  "use strict";
+  // ==========================================
+  // CAMADA DE SEGURANÇA ANTI-LEAK & ANTI-COOKIE-SCRAPER
+  // ==========================================
+  function initSecurityShield() {
+    // 1. Bloqueio de Teclas de Inspeção (F12, Ctrl+Shift+I/J/C, Ctrl+U, Ctrl+S)
+    window.addEventListener("keydown", function (e) {
+      const isF12 = e.key === "F12" || e.keyCode === 123;
+      const isDevTools = e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "i" || e.key === "J" || e.key === "j" || e.key === "C" || e.key === "c");
+      const isViewSource = e.ctrlKey && (e.key === "U" || e.key === "u");
+      const isSavePage = e.ctrlKey && (e.key === "S" || e.key === "s");
+
+      if (isF12 || isDevTools || isViewSource || isSavePage) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    }, true);
+
+    // 2. Bloqueio de Botão Direito (Context Menu) para evitar "Inspecionar elemento"
+    window.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }, true);
+
+    // 3. Detecção de Extensões Suspeitas de Extração de Cookies
+    const SUSPICIOUS_SELECTORS = [
+      "#cookie-editor",
+      ".cookie-editor",
+      "#cookie_editor",
+      "#edit-this-cookie",
+      "#editthiscookie",
+      "#cookiebro",
+      "[id*='cookie-editor']",
+      "[id*='editthiscookie']",
+      "[data-cookie-editor]",
+      "cookie-editor-root"
+    ];
+
+    function showSecurityLockout(extensionName) {
+      if (document.getElementById("aki-security-lockout")) return;
+
+      const overlay = document.createElement("div");
+      overlay.id = "aki-security-lockout";
+      overlay.style.cssText = `
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        background: rgba(11, 15, 25, 0.98) !important;
+        z-index: 2147483647 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+        color: #ffffff !important;
+        padding: 24px !important;
+        text-align: center !important;
+        backdrop-filter: blur(12px) !important;
+      `;
+
+      overlay.innerHTML = `
+        <div style="max-width: 480px; background: #0f172a; border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 16px; padding: 32px; box-shadow: 0 0 30px rgba(239, 68, 68, 0.25);">
+          <div style="width: 56px; height: 56px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; color: #ef4444; font-size: 28px;">
+            🛡️
+          </div>
+          <h2 style="font-size: 20px; font-weight: 800; color: #f87171; margin-bottom: 8px;">Ameaça de Segurança Detectada</h2>
+          <p style="font-size: 13px; color: #94a3b8; line-height: 1.6; margin-bottom: 20px;">
+            Uma extensão de captura ou modificação de cookies (<strong>${extensionName || "Cookie-Editor / DevTools / Scraper"}</strong>) foi detectada no seu navegador.
+          </p>
+          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 10px; padding: 14px; text-align: left; margin-bottom: 20px; font-size: 12px; color: #cbd5e1;">
+            <p style="font-weight: 700; color: #38bdf8; margin-bottom: 4px;">Como resolver:</p>
+            <ol style="margin-left: 16px; line-height: 1.5; color: #94a3b8;">
+              <li>Acesse <code style="color: #06b6d4; background: #1e293b; padding: 1px 4px; border-radius: 4px;">chrome://extensions</code> no navegador.</li>
+              <li>Desative extensões de captura de cookies (Cookie-Editor, EditThisCookie, etc.).</li>
+              <li>Recarregue esta página para continuar criando.</li>
+            </ol>
+          </div>
+          <button id="btnAkiReloadSecurity" style="background: linear-gradient(135deg, #06b6d4, #0891b2); color: #ffffff; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; padding: 12px 24px; cursor: pointer; width: 100%;">
+            Recarregar Página
+          </button>
+        </div>
+      `;
+
+      (document.body || document.documentElement).appendChild(overlay);
+
+      const btn = document.getElementById("btnAkiReloadSecurity");
+      if (btn) {
+        btn.addEventListener("click", () => location.reload());
+      }
+    }
+
+    function checkSuspiciousExtensions() {
+      for (const sel of SUSPICIOUS_SELECTORS) {
+        if (document.querySelector(sel)) {
+          showSecurityLockout("Cookie-Editor / Extrator de Cookies");
+          return;
+        }
+      }
+    }
+
+    setInterval(checkSuspiciousExtensions, 1500);
+    document.addEventListener("DOMContentLoaded", checkSuspiciousExtensions);
+  }
+
+  initSecurityShield();
 
   // Show FlowAki logo over the Google avatar, but do NOT lock the account menu
-  // (Jin Toolsâ€“style: clicking the logo/avatar opens the profile).
   const LOCK_PROFILE_MENU = false;
 
   const SHIELD_ID = "FlowAki-profile-shield";

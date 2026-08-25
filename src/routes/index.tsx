@@ -1,204 +1,317 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { Activity, PlayCircle, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import {
+  Sparkles,
+  ExternalLink,
+  Download,
+  CheckCircle2,
+  Clock,
+  Laptop,
+  Smartphone,
+  ShieldCheck,
+  Zap,
+  HelpCircle,
+  FolderArchive,
+  Layers,
+  ArrowRight,
+} from "lucide-react";
+import { useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
-import { LogPanel } from "@/components/log-panel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { LogEntry, SessionSummary } from "@/lib/automation-types";
-import {
-  clearLogs,
-  listLogs,
-  listSessions,
-  runValidation,
-} from "@/lib/automation.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/auth-helpers";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — Cookie Vault" },
+      { title: "Dashboard — Aki Pro" },
       {
         name: "description",
-        content:
-          "Dispare validações e automações usando cookies de sessão armazenados apenas no backend.",
-      },
-      { property: "og:title", content: "Dashboard — Cookie Vault" },
-      {
-        property: "og:description",
-        content: "Painel de controle de sessões autenticadas e logs de requisições.",
+        content: "Acesse o Google Flow AI Creative Studio com conexão segura e tempo ilimitado.",
       },
     ],
   }),
-  component: () => <AuthGate>{(email) => <Dashboard email={email} />}</AuthGate>,
+  component: () => <AuthGate>{(email) => <DashboardPage email={email} />}</AuthGate>,
 });
 
-function Dashboard({ email }: { email: string | undefined }) {
-  const queryClient = useQueryClient();
-  const sessionsFn = useServerFn(listSessions);
-  const logsFn = useServerFn(listLogs);
-  const validateFn = useServerFn(runValidation);
-  const clearFn = useServerFn(clearLogs);
+function DashboardPage({ email }: { email: string | undefined }) {
+  const isMaster = isAdmin(email);
+  const [deviceTab, setDeviceTab] = useState<"desktop" | "mobile">("desktop");
 
-  const sessionsQuery = useQuery<SessionSummary[]>({
-    queryKey: ["sessions"],
-    queryFn: () => sessionsFn(),
-  });
-  const logsQuery = useQuery<LogEntry[]>({
-    queryKey: ["logs"],
-    queryFn: () => logsFn(),
-    refetchInterval: 4000,
-  });
-
-  const validateAll = useMutation({
-    mutationFn: () => validateFn({ data: { sessionId: null } }),
-    onSuccess: (result) => {
-      toast.success(`${result.active}/${result.checked} sessões ativas.`);
-      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      void queryClient.invalidateQueries({ queryKey: ["logs"] });
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Falha ao executar validação."),
-  });
-
-  const clearLogsMutation = useMutation({
-    mutationFn: () => clearFn(),
-    onSuccess: () => {
-      toast.success("Logs limpos.");
-      void queryClient.invalidateQueries({ queryKey: ["logs"] });
-    },
-  });
-
-  const sessions = sessionsQuery.data ?? [];
-  const activeCount = sessions.filter((session) => session.status === "active").length;
-  const expiredCount = sessions.filter((session) => session.status === "expired").length;
-
-  return (
-    <AppShell
-      title="Dashboard"
-      subtitle="Gerencie suas contas e lance o Google Flow Workspace com cookies sincronizados."
-      {...(email !== undefined ? { email } : {})}
-      actions={
-        <div className="flex items-center gap-2">
-          <Button
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition-all"
-            onClick={() => {
-              window.postMessage({ type: "FLOWAKI_LAUNCH_FLOW" }, "*");
-              setTimeout(() => {
-                window.open("https://labs.google/fx/tools/flow", "_blank");
-              }, 300);
-            }}
-          >
-            <PlayCircle className="mr-2 size-4" aria-hidden />
-            Abrir Flow Workspace
-          </Button>
-          <Button variant="outline" onClick={() => validateAll.mutate()} disabled={validateAll.isPending}>
-            Validar todas
-          </Button>
-        </div>
+  // Consulta dados do usuário no Supabase
+  const userProfileQuery = useQuery({
+    queryKey: ["user-profile", email],
+    queryFn: async () => {
+      if (!email) return null;
+      if (isMaster) {
+        return {
+          name: "Administrador Master",
+          email,
+          planName: "Master Lifetime",
+          timeDisplay: "Vitalício",
+          isExpired: false,
+          role: "admin",
+        };
       }
-    >
-      {/* Hero Card: Open Flow Workspace */}
-      <Card className="mb-6 border-emerald-500/20 bg-gradient-to-r from-emerald-950/30 via-card/80 to-card border">
-        <CardContent className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Extensão FlowAki Pronta
-            </div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              Google Flow AI Workspace
-            </h2>
-            <p className="text-sm text-muted-foreground max-w-xl">
-              Clique para abrir o Google Flow. A extensão interceptará a navegação, aplicará os cookies da sessão ativa e exibirá o painel orquestrado com créditos e slots de conta.
-            </p>
-          </div>
-          <Button
-            size="lg"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md shadow-emerald-950/50"
-            onClick={() => {
-              window.postMessage({ type: "FLOWAKI_LAUNCH_FLOW" }, "*");
-              setTimeout(() => {
-                window.open("https://labs.google/fx/tools/flow", "_blank");
-              }, 300);
-            }}
-          >
-            <PlayCircle className="mr-2 size-5" />
-            Open Flow Workspace
-          </Button>
-        </CardContent>
-      </Card>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Contas cadastradas" value={sessions.length} hint="Limite de 5" />
-        <StatCard label="Ativas" value={activeCount} hint="Última validação" tone="primary" />
-        <StatCard label="Expiradas" value={expiredCount} hint="Precisa de cookies novos" tone="destructive" />
-      </div>
+      const { data } = await supabase
+        .from("client_users" as any)
+        .select("*")
+        .eq("email", email.toLowerCase().trim())
+        .maybeSingle();
 
-      <Card className="mt-6 border-border/70 bg-card/60">
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <div>
-            <CardTitle className="font-display flex items-center gap-2 text-base">
-              <Activity className="size-4 text-primary" aria-hidden />
-              Log em tempo real
-            </CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Atualiza a cada 4 segundos. Somente resposta e status — nenhum cookie é exibido.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => queryClient.invalidateQueries({ queryKey: ["logs"] })}
-            >
-              <RefreshCw className="size-3.5" aria-hidden />
-              Atualizar
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => clearLogsMutation.mutate()}
-              disabled={clearLogsMutation.isPending || (logsQuery.data?.length ?? 0) === 0}
-            >
-              <Trash2 className="size-3.5" aria-hidden />
-              Limpar
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <LogPanel entries={logsQuery.data ?? []} />
-        </CardContent>
-      </Card>
-    </AppShell>
-  );
-}
+      if (data) {
+        const expiresAtStr = (data as any).expires_at;
+        let timeDisplay = "1h 00m left";
+        let isExpired = false;
 
-type StatCardProps = {
-  label: string;
-  value: number;
-  hint: string;
-  tone?: "primary" | "destructive" | "default";
-};
+        if (expiresAtStr) {
+          const diffMs = new Date(expiresAtStr).getTime() - Date.now();
+          if (diffMs <= 0) {
+            isExpired = true;
+            timeDisplay = "Expirado";
+          } else {
+            const totalHours = Math.floor(diffMs / 3600000);
+            const d = Math.floor(totalHours / 24);
+            const h = totalHours % 24;
+            const m = Math.floor((diffMs % 3600000) / 60000);
+            timeDisplay = d > 0 ? `${d}d ${h}h ${m}m left` : (h > 0 ? `${h}h ${m}m left` : `${m}m left`);
+          }
+        }
 
-function StatCard({ label, value, hint, tone = "default" }: StatCardProps) {
-  const toneClass =
-    tone === "primary"
-      ? "text-primary"
-      : tone === "destructive"
-        ? "text-destructive"
-        : "text-foreground";
+        return {
+          name: (data as any).name || "Cliente",
+          email,
+          planName: (data as any).plan_name || "Solo Pro",
+          timeDisplay,
+          isExpired,
+          role: "user",
+        };
+      }
+
+      return {
+        name: email.split("@")[0],
+        email,
+        planName: "Free Trial",
+        timeDisplay: "1h 00m left",
+        isExpired: false,
+        role: "user",
+      };
+    },
+  });
+
+  const profile = userProfileQuery.data || {
+    name: email?.split("@")[0] || "Usuário",
+    email: email || "",
+    planName: isMaster ? "Master Lifetime" : "Free Trial",
+    timeDisplay: isMaster ? "Vitalício" : "1h 00m left",
+    isExpired: false,
+    role: isMaster ? "admin" : "user",
+  };
+
+  const handleOpenFlow = () => {
+    window.postMessage({ type: "FLOWAKI_LAUNCH_FLOW" }, "*");
+    window.open("https://labs.google/fx/tools/flow", "_blank");
+  };
+
   return (
-    <Card className="border-border/70 bg-card/60">
-      <CardContent className="pt-6">
-        <p className="text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
-        <p className={`font-display mt-2 text-3xl font-semibold ${toneClass}`}>{value}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-      </CardContent>
-    </Card>
+    <AppShell email={email}>
+      <div className="space-y-6 max-w-6xl mx-auto pb-10">
+        {/* Banner Hero: Launch Google Flow AI */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/40 border border-slate-800 p-6 md:p-8 shadow-2xl shadow-cyan-950/20">
+          <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{profile.planName}</span>
+              </div>
+
+              <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+                Launch Google Flow AI
+              </h1>
+              <p className="text-slate-300 text-sm md:text-base leading-relaxed">
+                Instale a extensão oficial <strong>Aki Pro</strong> e mantenha-a conectada. Ao abrir o Google Flow, sua sessão e recursos ilimitados são mantidos automaticamente.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <Button
+                onClick={handleOpenFlow}
+                size="lg"
+                className="bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-slate-950 font-bold px-6 py-6 text-base shadow-lg shadow-cyan-500/25 transition-all hover:scale-[1.02] flex items-center justify-center gap-2"
+              >
+                <span>Open Flow Workspace</span>
+                <ExternalLink className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Informações do Usuário & Status */}
+        <div className="space-y-2">
+          <h2 className="text-xl font-bold text-white tracking-tight">
+            Welcome back, <span className="text-cyan-400">{profile.name}</span>.
+          </h2>
+          <p className="text-xs text-slate-400">
+            Gerencie sua conexão bridge do Google Flow e gere vídeos e imagens de IA com segurança.
+          </p>
+        </div>
+
+        {/* 3 Metric Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Card 1: Connection Status */}
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase text-slate-400 tracking-wider">Connection Status</span>
+              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-sm shadow-emerald-500 animate-pulse" />
+            </div>
+            <div className="text-xl font-bold text-emerald-400 flex items-center gap-1.5">
+              <CheckCircle2 className="w-5 h-5" /> Ready
+            </div>
+            <p className="text-[11px] text-slate-500">Sessão ativa e sincronizada com a extensão</p>
+          </div>
+
+          {/* Card 2: Device Logins */}
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase text-slate-400 tracking-wider">Device Logins</span>
+              <span className="text-xs font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">Solo</span>
+            </div>
+            <div className="text-xl font-bold text-white">
+              1 / 1
+            </div>
+            <p className="text-[11px] text-slate-500">Solo: one browser at a time</p>
+          </div>
+
+          {/* Card 3: Time Remaining */}
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase text-slate-400 tracking-wider">Time Remaining</span>
+              <Clock className="w-4 h-4 text-cyan-400" />
+            </div>
+            <div className={`text-xl font-bold font-mono ${profile.isExpired ? "text-rose-400" : "text-cyan-400"}`}>
+              {profile.timeDisplay}
+            </div>
+            <p className="text-[11px] text-slate-500">Tempo de validade da sua conta na plataforma</p>
+          </div>
+        </div>
+
+        {/* Guia: How to Connect */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-cyan-400" /> How to Connect
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Siga os 4 passos rápidos abaixo para ativar o Google Flow no seu navegador.
+              </p>
+            </div>
+
+            {/* Tabs Desktop / Mobile */}
+            <div className="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 self-start">
+              <button
+                onClick={() => setDeviceTab("desktop")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  deviceTab === "desktop"
+                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Laptop className="w-3.5 h-3.5" /> Desktop
+              </button>
+              <button
+                onClick={() => setDeviceTab("mobile")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  deviceTab === "mobile"
+                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" /> Mobile
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Steps Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Step 1 */}
+            <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between space-y-3">
+              <div className="space-y-2">
+                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center justify-center">
+                  1
+                </div>
+                <h4 className="font-semibold text-white text-sm">Download Extension</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Baixe o pacote da extensão Aki Pro direto do painel.
+                </p>
+              </div>
+              <a
+                href="/extension"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-lg py-2 px-3 transition-all"
+              >
+                <Download className="w-3.5 h-3.5" /> Baixar ZIP
+              </a>
+            </div>
+
+            {/* Step 2 */}
+            <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between space-y-3">
+              <div className="space-y-2">
+                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center justify-center">
+                  2
+                </div>
+                <h4 className="font-semibold text-white text-sm">Extraia os Arquivos</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Descompacte a pasta ZIP em um local de fácil acesso no seu computador.
+                </p>
+              </div>
+              <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                <FolderArchive className="w-3.5 h-3.5 text-slate-400" /> Clique com botão direito &gt; Extrair Tudo
+              </div>
+            </div>
+
+            {/* Step 3 */}
+            <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between space-y-3">
+              <div className="space-y-2">
+                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center justify-center">
+                  3
+                </div>
+                <h4 className="font-semibold text-white text-sm">Carregue no Chrome</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Acesse <code className="text-cyan-400 bg-slate-900 px-1 py-0.5 rounded text-[11px]">chrome://extensions</code>, ative o Modo Desenvolvedor e clique em <strong>Carregar sem compactação</strong>.
+                </p>
+              </div>
+              <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                <Layers className="w-3.5 h-3.5 text-slate-400" /> Selecione a pasta extraída
+              </div>
+            </div>
+
+            {/* Step 4 */}
+            <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between space-y-3">
+              <div className="space-y-2">
+                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center justify-center">
+                  4
+                </div>
+                <h4 className="font-semibold text-white text-sm">Conecte & Crie</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Abra o popup da extensão, verifique o status <strong>Connected</strong> e abra o Google Flow!
+                </p>
+              </div>
+              <Button
+                onClick={handleOpenFlow}
+                size="sm"
+                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1"
+              >
+                <span>Launch Flow</span> <ArrowRight className="w-3 h-3" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </AppShell>
   );
 }
