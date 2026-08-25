@@ -46,7 +46,7 @@ function createSupabaseClient() {
       fetch: createSupabaseFetch(SUPABASE_KEY),
     },
     auth: {
-      storageKey: "aki_pro_supabase_auth_token",
+      storageKey: "sb_aki_pro_token",
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,

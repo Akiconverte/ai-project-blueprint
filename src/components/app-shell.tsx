@@ -27,6 +27,11 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
       bridge.setAttribute("data-logged-in", "0");
       window.dispatchEvent(new CustomEvent("AKI_AUTH_CHANGED", { detail: { isLoggedIn: false } }));
     }
+    
+    // Força a limpeza das chaves locais antes de redirecionar
+    localStorage.removeItem("aki_pro_supabase_auth_token");
+    localStorage.removeItem("sb_aki_pro_token");
+    
     await supabase.auth.signOut();
     window.location.href = "/auth";
   };
