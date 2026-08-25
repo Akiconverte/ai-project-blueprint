@@ -18,6 +18,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
+import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/users-db";
+
 interface UserItem {
   id: string;
   name: string;
@@ -41,6 +43,7 @@ export const Route = createFileRoute("/users")({
 });
 
 function UsersManagementPage({ email }: { email: string | undefined }) {
+  const isMaster = isAdmin(email);
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
@@ -130,6 +133,22 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
   };
 
   const users = usersQuery.data || [];
+
+  if (!isMaster) {
+    return (
+      <AppShell email={email}>
+        <div className="max-w-md mx-auto my-12 bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 mx-auto flex items-center justify-center">
+            <Shield className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-bold text-white">Acesso Restrito ao Administrador</h2>
+          <p className="text-sm text-slate-400">
+            Apenas o Administrador Master (<span className="text-cyan-400 font-mono">{MASTER_ADMIN_EMAIL}</span>) tem permissão para cadastrar e gerenciar contas de clientes.
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell email={email}>

@@ -1,5 +1,16 @@
 [
   {
+    "id": "admin-master",
+    "name": "Administrador Master",
+    "email": "akiconvertemarketing@gmail.com",
+    "password": "admin",
+    "role": "admin",
+    "planName": "Master Lifetime",
+    "createdAt": "2026-08-25T17:07:32.097Z",
+    "expiresAt": "2036-08-22T17:07:32.097Z",
+    "isActive": true
+  },
+  {
     "id": "admin-1",
     "name": "Administrador",
     "email": "admin@flowaki.com",

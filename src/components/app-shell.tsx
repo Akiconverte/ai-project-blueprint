@@ -6,16 +6,11 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", icon: Activity },
-  { to: "/users", label: "Gerenciar Usuários", icon: ShieldCheck },
-  { to: "/accounts", label: "Contas Google Flow", icon: KeyRound },
-  { to: "/extension", label: "Painel da Extensão", icon: Puzzle },
-] as const;
+import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/users-db";
 
 export type AppShellProps = {
-  title: string;
-  subtitle: string;
+  title?: string;
+  subtitle?: string;
   email?: string | undefined;
   actions?: ReactNode;
   children: ReactNode;
@@ -23,11 +18,23 @@ export type AppShellProps = {
 
 export function AppShell({ title, subtitle, email, actions, children }: AppShellProps) {
   const navigate = useNavigate();
+  const isMaster = isAdmin(email);
 
   const signOut = async () => {
     await supabase.auth.signOut();
     void navigate({ to: "/auth" });
   };
+
+  const navItems = [
+    { to: "/", label: "Dashboard", icon: Activity },
+    ...(isMaster
+      ? [
+          { to: "/users", label: "Gerenciar Usuários", icon: ShieldCheck },
+          { to: "/accounts", label: "Contas Google Flow", icon: KeyRound },
+        ]
+      : []),
+    { to: "/extension", label: "Painel da Extensão", icon: Puzzle },
+  ];
 
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
@@ -38,14 +45,16 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
           </span>
           <div className="leading-tight">
             <p className="font-display text-sm font-semibold tracking-tight text-sidebar-foreground">
-              Cookie Vault
+              Aki Pro
             </p>
-            <p className="text-[11px] text-muted-foreground">Automation Console</p>
+            <p className="text-[11px] text-muted-foreground">
+              {isMaster ? "Painel Master" : "Workspace"}
+            </p>
           </div>
         </div>
 
         <nav className="flex gap-1.5 md:flex-col" aria-label="Navegação principal">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {navItems.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}

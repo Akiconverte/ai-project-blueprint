@@ -13,19 +13,21 @@ export interface UserAccount {
   isActive: boolean;
 }
 
+export const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
+
 const DB_FILE = path.join(process.cwd(), "users_database.json");
 
-// Usuários iniciais padrão
+// Usuários iniciais com Administrador Master oficial
 const INITIAL_USERS: UserAccount[] = [
   {
-    id: "admin-1",
-    name: "Administrador",
-    email: "admin@flowaki.com",
+    id: "admin-master",
+    name: "Administrador Master",
+    email: MASTER_ADMIN_EMAIL,
     password: "admin",
     role: "admin",
-    planName: "Admin Master",
+    planName: "Master Lifetime",
     createdAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+    expiresAt: new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000).toISOString(), // 10 anos
     isActive: true,
   },
   {
@@ -41,6 +43,11 @@ const INITIAL_USERS: UserAccount[] = [
   }
 ];
 
+export function isAdmin(email?: string | null): boolean {
+  if (!email) return false;
+  return email.trim().toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+}
+
 export function readUsers(): UserAccount[] {
   try {
     if (!fs.existsSync(DB_FILE)) {
@@ -48,7 +55,23 @@ export function readUsers(): UserAccount[] {
       return INITIAL_USERS;
     }
     const raw = fs.readFileSync(DB_FILE, "utf8");
-    return JSON.parse(raw);
+    let users: UserAccount[] = JSON.parse(raw);
+
+    // Garante que o Administrador Master sempre existe e é admin
+    const masterExists = users.some((u) => u.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase());
+    if (!masterExists) {
+      users.unshift(INITIAL_USERS[0]);
+      saveUsers(users);
+    } else {
+      // Força a role do master ser sempre admin
+      users = users.map((u) => {
+        if (u.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
+          return { ...u, role: "admin", planName: "Master Lifetime", isActive: true };
+        }
+        return u;
+      });
+    }
+    return users;
   } catch (err) {
     console.error("Erro ao ler banco de usuários:", err);
     return INITIAL_USERS;
@@ -131,8 +154,14 @@ export function updateUser(
   if (index === -1) return null;
 
   const current = users[index];
-  let nextExpiresAt = current.expiresAt;
 
+  // Não permite rebaixar ou desativar o Administrador Master
+  if (current.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
+    updates.role = "admin";
+    updates.isActive = true;
+  }
+
+  let nextExpiresAt = current.expiresAt;
   if (updates.daysToAdd && updates.daysToAdd > 0) {
     const baseTime = Math.max(Date.now(), new Date(current.expiresAt).getTime());
     nextExpiresAt = new Date(baseTime + updates.daysToAdd * 24 * 60 * 60 * 1000).toISOString();
@@ -151,8 +180,13 @@ export function updateUser(
 
 export function deleteUser(id: string): boolean {
   const users = readUsers();
+  const target = users.find((u) => u.id === id);
+  if (!target || target.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
+    // Bloqueia exclusão do master
+    return false;
+  }
+
   const filtered = users.filter((u) => u.id !== id);
-  if (filtered.length === users.length) return false;
   saveUsers(filtered);
   return true;
 }
