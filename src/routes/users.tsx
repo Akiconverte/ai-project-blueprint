@@ -18,7 +18,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/users-db";
+import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/auth-helpers";
 
 interface UserItem {
   id: string;

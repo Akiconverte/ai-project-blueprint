@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/users-db";
+import { MASTER_ADMIN_EMAIL, isAdmin } from "@/lib/auth-helpers";
 
 export type AppShellProps = {
   title?: string;

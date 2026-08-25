@@ -1,5 +1,8 @@
 import * as fs from "fs";
 import * as path from "path";
+import { MASTER_ADMIN_EMAIL, isAdmin } from "./auth-helpers";
+
+export { MASTER_ADMIN_EMAIL, isAdmin };
 
 export interface UserAccount {
   id: string;
@@ -13,9 +16,14 @@ export interface UserAccount {
   isActive: boolean;
 }
 
-export const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
-
-const DB_FILE = path.join(process.cwd(), "users_database.json");
+function getDbPath(): string {
+  try {
+    const cwd = typeof process !== "undefined" && typeof process.cwd === "function" ? process.cwd() : ".";
+    return path.join(cwd, "users_database.json");
+  } catch (_e) {
+    return "users_database.json";
+  }
+}
 
 // Usuários iniciais com Administrador Master oficial
 const INITIAL_USERS: UserAccount[] = [
@@ -27,7 +35,7 @@ const INITIAL_USERS: UserAccount[] = [
     role: "admin",
     planName: "Master Lifetime",
     createdAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000).toISOString(), // 10 anos
+    expiresAt: new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000).toISOString(),
     isActive: true,
   },
   {
@@ -43,27 +51,21 @@ const INITIAL_USERS: UserAccount[] = [
   }
 ];
 
-export function isAdmin(email?: string | null): boolean {
-  if (!email) return false;
-  return email.trim().toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
-}
-
 export function readUsers(): UserAccount[] {
   try {
-    if (!fs.existsSync(DB_FILE)) {
-      fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_USERS, null, 2), "utf8");
+    const dbPath = getDbPath();
+    if (!fs.existsSync(dbPath)) {
+      fs.writeFileSync(dbPath, JSON.stringify(INITIAL_USERS, null, 2), "utf8");
       return INITIAL_USERS;
     }
-    const raw = fs.readFileSync(DB_FILE, "utf8");
+    const raw = fs.readFileSync(dbPath, "utf8");
     let users: UserAccount[] = JSON.parse(raw);
 
-    // Garante que o Administrador Master sempre existe e é admin
     const masterExists = users.some((u) => u.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase());
     if (!masterExists) {
       users.unshift(INITIAL_USERS[0]);
       saveUsers(users);
     } else {
-      // Força a role do master ser sempre admin
       users = users.map((u) => {
         if (u.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
           return { ...u, role: "admin", planName: "Master Lifetime", isActive: true };
@@ -80,7 +82,8 @@ export function readUsers(): UserAccount[] {
 
 export function saveUsers(users: UserAccount[]): void {
   try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(users, null, 2), "utf8");
+    const dbPath = getDbPath();
+    fs.writeFileSync(dbPath, JSON.stringify(users, null, 2), "utf8");
   } catch (err) {
     console.error("Erro ao salvar banco de usuários:", err);
   }
@@ -155,7 +158,6 @@ export function updateUser(
 
   const current = users[index];
 
-  // Não permite rebaixar ou desativar o Administrador Master
   if (current.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
     updates.role = "admin";
     updates.isActive = true;
@@ -182,7 +184,6 @@ export function deleteUser(id: string): boolean {
   const users = readUsers();
   const target = users.find((u) => u.id === id);
   if (!target || target.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
-    // Bloqueia exclusão do master
     return false;
   }
 
