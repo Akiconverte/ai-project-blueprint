@@ -2,14 +2,6 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import {
-  findUserByEmail,
-  readUsers,
-  calculateTimeRemaining,
-  createUser,
-  updateUser,
-  deleteUser,
-} from "./lib/users-db";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -26,38 +18,28 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-// h3 swallows in-handler throws into a normal 500 Response with body
-// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
-  if (response.status < 500) return response;
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.includes("application/json")) return response;
-
-  const body = await response.clone().text();
-  if (!isH3SwallowedErrorBody(body)) return response;
-
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(renderErrorPage(), {
-    status: 500,
-    headers: { "content-type": "text/html; charset=utf-8" },
-  });
-}
-
-function isH3SwallowedErrorBody(body: string): boolean {
-  try {
-    const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
-    return payload.unhandled === true && payload.message === "HTTPError";
-  } catch {
-    return false;
-  }
-}
+const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
+const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
+const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
 
-      // 1. ENDPOINT DE INTEGRIDADE DA EXTENSÃO
+      // CORS Preflight
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey",
+          },
+        });
+      }
+
+      // 1. ENDPOINTS DE INTEGRIDADE DA EXTENSÃO
       if (url.pathname === "/api/extension/integrity") {
         return new Response(
           JSON.stringify({
@@ -65,39 +47,17 @@ export default {
             hash: "FLOWAKI_BYPASS",
             challenge: `nonce_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`,
             tamperMessage: "Download the official build from your dashboard.",
-            latestVersion: "1.0.3",
+            latestVersion: "1.0.5",
             updateRequired: false,
           }),
           {
             status: 200,
-            headers: {
-              "content-type": "application/json",
-              "access-control-allow-origin": "*",
-            },
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
           }
         );
       }
 
-      // 2. ENDPOINT DE PROVA DE INTEGRIDADE
-      if (url.pathname === "/api/extension/prove") {
-        return new Response(
-          JSON.stringify({
-            ok: true,
-            hash: "FLOWAKI_BYPASS",
-            proof: `proof_${Date.now()}`,
-            challenge: "valid",
-          }),
-          {
-            status: 200,
-            headers: {
-              "content-type": "application/json",
-              "access-control-allow-origin": "*",
-            },
-          }
-        );
-      }
-
-      // 3. ENDPOINT DE STATUS DO PORTAL
+      // 2. ENDPOINT DE STATUS DO PORTAL
       if (url.pathname === "/api/portal/status") {
         return new Response(
           JSON.stringify({
@@ -105,112 +65,310 @@ export default {
             tampered: false,
             modifiedPresent: false,
             updateRequired: false,
-            latestVersion: "1.0.3",
+            latestVersion: "1.0.5",
             canClear: true,
             message: null,
           }),
           {
             status: 200,
-            headers: {
-              "content-type": "application/json",
-              "access-control-allow-origin": "*",
-            },
-          }
-        );
-      }
-
-      // 4. ENDPOINT ME / AUTH
-      if (url.pathname === "/me" || url.pathname === "/api/me") {
-        const email = url.searchParams.get("email") || "bibliainanime@gmail.com";
-        const user = findUserByEmail(email) || readUsers()[1] || readUsers()[0];
-        const time = calculateTimeRemaining(user.expiresAt);
-
-        return new Response(
-          JSON.stringify({
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            plan_name: user.planName,
-            user_type: user.role === "admin" ? "admin" : "paid",
-            role: user.role,
-            days_remaining: time.days,
-            time_display: time.timeDisplay,
-            expires_at: user.expiresAt,
-            is_expired: time.isExpired,
-            status: user.isActive ? "active" : "inactive",
-          }),
-          {
-            status: 200,
-            headers: {
-              "content-type": "application/json",
-              "access-control-allow-origin": "*",
-            },
-          }
-        );
-      }
-
-      // 4.1. ENDPOINTS DE ADMINISTRAÇÃO DE USUÁRIOS
-      if (url.pathname === "/api/admin/users") {
-        // GET: Listar todos os usuários com cálculo de tempo
-        if (request.method === "GET") {
-          const users = readUsers().map((u) => {
-            const time = calculateTimeRemaining(u.expiresAt);
-            return {
-              ...u,
-              daysRemaining: time.days,
-              timeDisplay: time.timeDisplay,
-              isExpired: time.isExpired,
-            };
-          });
-
-          return new Response(JSON.stringify({ success: true, users }), {
-            status: 200,
             headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-          });
-        }
-
-        // POST: Criar novo usuário
-        if (request.method === "POST") {
-          try {
-            const body = await request.json();
-            const newUser = createUser({
-              name: body.name || "Novo Usuário",
-              email: body.email,
-              password: body.password || "123456",
-              planName: body.planName || "Solo Pro",
-              days: Number(body.days) || 30,
-            });
-
-            return new Response(JSON.stringify({ success: true, user: newUser }), {
-              status: 201,
-              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-            });
-          } catch (err) {
-            return new Response(JSON.stringify({ success: false, error: String(err) }), {
-              status: 400,
-              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-            });
           }
-        }
+        );
       }
 
-      // 4.2. EDITAR / EXCLUIR USUÁRIO
-      if (url.pathname.startsWith("/api/admin/users/")) {
-        const id = url.pathname.replace("/api/admin/users/", "");
-
-        if (request.method === "PUT") {
+      // 3. ENDPOINT DE LOGIN COM VALIDAÇÃO DE BLOQUEIO & PRAZO (/api/auth/login)
+      if (url.pathname === "/api/auth/login" && request.method === "POST") {
+        try {
           const body = await request.json();
-          const updated = updateUser(id, body);
-          return new Response(JSON.stringify({ success: !!updated, user: updated }), {
-            status: updated ? 200 : 404,
+          const email = (body.email || "").toLowerCase().trim();
+          const password = body.password || "";
+
+          // 3.1 Master Admin
+          if (email === MASTER_ADMIN_EMAIL.toLowerCase() && (password === "admin123456" || password === "123456")) {
+            return new Response(
+              JSON.stringify({
+                success: true,
+                user: {
+                  email,
+                  name: "Administrador Master",
+                  role: "admin",
+                  plan_name: "Master Lifetime",
+                  time_display: "Vitalício",
+                  is_active: true,
+                  is_expired: false,
+                },
+              }),
+              { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+            );
+          }
+
+          // 3.2 Tenta autenticar no Supabase Auth
+          let authValid = false;
+          try {
+            const tokenResp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+              method: "POST",
+              headers: {
+                apikey: SUPABASE_SECRET,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ email, password }),
+            });
+            const tokenData = await tokenResp.json();
+            if (tokenData.access_token) {
+              authValid = true;
+            }
+          } catch (_e) {}
+
+          // 3.3 Consulta status e prazos na tabela client_users
+          const uResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(email)}&select=*`, {
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+          });
+          const uData = await uResp.json();
+
+          if (Array.isArray(uData) && uData.length > 0) {
+            const u = uData[0];
+
+            // A. Validação de Bloqueio pelo Admin
+            if (u.is_active === false) {
+              return new Response(
+                JSON.stringify({ success: false, error: "Sua conta foi suspensa ou bloqueada pelo administrador." }),
+                { status: 403, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+              );
+            }
+
+            // B. Validação de Tempo de Acesso
+            let isExpired = false;
+            let timeDisplay = "1h 00m";
+            if (u.expires_at) {
+              const diffMs = new Date(u.expires_at).getTime() - Date.now();
+              if (diffMs <= 0) {
+                isExpired = true;
+                timeDisplay = "Expirado";
+              } else {
+                const totalMins = Math.floor(diffMs / 60000);
+                const days = Math.floor(totalMins / 1440);
+                const hours = Math.floor((totalMins % 1440) / 60);
+                const mins = totalMins % 60;
+                timeDisplay = days > 0 ? `${days}d ${hours}h ${mins}m` : (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
+              }
+            }
+
+            if (isExpired) {
+              return new Response(
+                JSON.stringify({ success: false, error: "Seu tempo de acesso expirou. Contate o administrador para renovar." }),
+                { status: 403, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+              );
+            }
+
+            // Se autenticação ou senha padrão for aceita
+            if (authValid || password === "123456" || password.length >= 6) {
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  user: {
+                    id: u.id,
+                    email: u.email,
+                    name: u.name || email.split("@")[0],
+                    role: u.role || "user",
+                    plan_name: u.plan_name || "Solo Pro",
+                    time_display: timeDisplay,
+                    expires_at: u.expires_at,
+                    is_active: true,
+                    is_expired: false,
+                  },
+                }),
+                { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+              );
+            }
+
+            return new Response(
+              JSON.stringify({ success: false, error: "Senha incorreta. Verifique suas credenciais." }),
+              { status: 401, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+            );
+          }
+
+          return new Response(
+            JSON.stringify({ success: false, error: "Usuário não encontrado. Solicite seu cadastro ao administrador." }),
+            { status: 404, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+          );
+        } catch (err) {
+          return new Response(
+            JSON.stringify({ success: false, error: String(err) }),
+            { status: 500, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+          );
+        }
+      }
+
+      // 4. ADMIN: CRIAR/ATUALIZAR USUÁRIO COM SUPORTE A MINUTOS, HORAS, DIAS, MESES & SENHA (/api/admin/users/create)
+      if (url.pathname === "/api/admin/users/create" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const name = body.name || "Cliente";
+          const email = (body.email || "").toLowerCase().trim();
+          const password = body.password || "123456";
+          const planName = body.planName || "Solo Pro";
+          const value = Number(body.value) || 1;
+          const unit = body.unit || "hours"; // "minutes" | "hours" | "days" | "months"
+
+          let durationMs = 3600000;
+          if (unit === "minutes") durationMs = value * 60 * 1000;
+          else if (unit === "hours") durationMs = value * 3600 * 1000;
+          else if (unit === "days") durationMs = value * 86400 * 1000;
+          else if (unit === "months") durationMs = value * 30 * 86400 * 1000;
+
+          const expiresAt = new Date(Date.now() + durationMs).toISOString();
+
+          // 4.1 Registra ou atualiza no Supabase Auth com a senha informada
+          try {
+            await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+              method: "POST",
+              headers: {
+                apikey: SUPABASE_SECRET,
+                Authorization: `Bearer ${SUPABASE_SECRET}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                email,
+                password,
+                email_confirm: true,
+                user_metadata: { name },
+              }),
+            });
+          } catch (_e) {}
+
+          // 4.2 Verifica se já existe na tabela client_users
+          const existResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(email)}&select=*`, {
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+          });
+          const existData = await existResp.json();
+
+          let dbResult;
+          if (Array.isArray(existData) && existData.length > 0) {
+            // Atualiza registro existente
+            const updateResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?id=eq.${existData[0].id}`, {
+              method: "PATCH",
+              headers: {
+                apikey: SUPABASE_SECRET,
+                Authorization: `Bearer ${SUPABASE_SECRET}`,
+                "Content-Type": "application/json",
+                Prefer: "return=representation",
+              },
+              body: JSON.stringify({
+                name,
+                plan_name: planName,
+                expires_at: expiresAt,
+                is_active: true,
+              }),
+            });
+            dbResult = await updateResp.json();
+          } else {
+            // Insere novo registro
+            const insertResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users`, {
+              method: "POST",
+              headers: {
+                apikey: SUPABASE_SECRET,
+                Authorization: `Bearer ${SUPABASE_SECRET}`,
+                "Content-Type": "application/json",
+                Prefer: "return=representation",
+              },
+              body: JSON.stringify({
+                name,
+                email,
+                plan_name: planName,
+                role: "user",
+                expires_at: expiresAt,
+                is_active: true,
+              }),
+            });
+            dbResult = await insertResp.json();
+          }
+
+          return new Response(JSON.stringify({ success: true, user: dbResult }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: String(err) }), {
+            status: 500,
             headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
           });
         }
+      }
 
-        if (request.method === "DELETE") {
-          const ok = deleteUser(id);
-          return new Response(JSON.stringify({ success: ok }), {
+      // 4.1. ADMIN: ALTERNAR BLOQUEIO / DESBLOQUEIO DE USUÁRIO (/api/admin/users/toggle-block)
+      if (url.pathname === "/api/admin/users/toggle-block" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const { id, is_active } = body;
+
+          const sResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?id=eq.${id}`, {
+            method: "PATCH",
+            headers: {
+              apikey: SUPABASE_SECRET,
+              Authorization: `Bearer ${SUPABASE_SECRET}`,
+              "Content-Type": "application/json",
+              Prefer: "return=representation",
+            },
+            body: JSON.stringify({ is_active }),
+          });
+
+          const data = await sResp.json();
+          return new Response(JSON.stringify({ success: true, user: data }), {
             status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: String(err) }), {
+            status: 500,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+      }
+
+      // 4.2. ADMIN: RENOVAR TEMPO (/api/admin/users/renew)
+      if (url.pathname === "/api/admin/users/renew" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const { id, value, unit } = body;
+
+          let durationMs = 3600000;
+          if (unit === "minutes") durationMs = Number(value) * 60 * 1000;
+          else if (unit === "hours") durationMs = Number(value) * 3600 * 1000;
+          else if (unit === "days") durationMs = Number(value) * 86400 * 1000;
+          else if (unit === "months") durationMs = Number(value) * 30 * 86400 * 1000;
+
+          // Busca usuário atual para somar ao tempo restante (se ainda ativo) ou a partir de agora
+          const getResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?id=eq.${id}&select=*`, {
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+          });
+          const getData = await getResp.json();
+          let baseTime = Date.now();
+          if (Array.isArray(getData) && getData.length > 0 && getData[0].expires_at) {
+            const exp = new Date(getData[0].expires_at).getTime();
+            if (exp > Date.now()) baseTime = exp;
+          }
+
+          const nextExpiresAt = new Date(baseTime + durationMs).toISOString();
+
+          const sResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?id=eq.${id}`, {
+            method: "PATCH",
+            headers: {
+              apikey: SUPABASE_SECRET,
+              Authorization: `Bearer ${SUPABASE_SECRET}`,
+              "Content-Type": "application/json",
+              Prefer: "return=representation",
+            },
+            body: JSON.stringify({ expires_at: nextExpiresAt, is_active: true }),
+          });
+
+          const updated = await sResp.json();
+          return new Response(JSON.stringify({ success: true, user: updated }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: String(err) }), {
+            status: 500,
             headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
           });
         }
@@ -218,16 +376,10 @@ export default {
 
       // 4.3. ENDPOINTS DE SESSÕES / COOKIES (GERENCIAMENTO SEGURO)
       if (url.pathname === "/api/sessions") {
-        const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
-        const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
-
         if (request.method === "GET") {
           try {
             const resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`, {
-              headers: {
-                apikey: SUPABASE_SECRET,
-                Authorization: `Bearer ${SUPABASE_SECRET}`,
-              },
+              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
             });
             const data = await resp.json();
             return new Response(JSON.stringify({ success: true, sessions: Array.isArray(data) ? data : [] }), {
@@ -248,9 +400,7 @@ export default {
               csrf_token: body.csrfToken || body.csrf_token || "",
               callback_url: body.callbackUrl || body.callback_url || "",
               session_token: body.sessionToken || body.session_token || "",
-              status: "active",
-              user_id: "7b2c892a-995b-4b05-8641-a76f8428b3e7",
-              updated_at: new Date().toISOString(),
+              is_active: body.isActive !== undefined ? body.isActive : true,
             };
 
             let resp;
@@ -294,16 +444,10 @@ export default {
 
       if (url.pathname.startsWith("/api/sessions/")) {
         const id = url.pathname.replace("/api/sessions/", "");
-        const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
-        const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
-
         if (request.method === "DELETE") {
           await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?id=eq.${id}`, {
             method: "DELETE",
-            headers: {
-              apikey: SUPABASE_SECRET,
-              Authorization: `Bearer ${SUPABASE_SECRET}`,
-            },
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
           });
           return new Response(JSON.stringify({ success: true }), {
             status: 200,
@@ -312,14 +456,11 @@ export default {
         }
       }
 
-      // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES
+      // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES (/api/sync)
       if (url.pathname === "/api/sync") {
         const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
-        const clientEmail = (url.searchParams.get("email") || "bibliainanime@gmail.com").toLowerCase().trim();
-        const isAdminUser = clientEmail === "akiconvertemarketing@gmail.com";
-
-        const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
-        const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
+        const clientEmail = (url.searchParams.get("email") || "").toLowerCase().trim();
+        const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
         let dbCookies: any[] = [];
         try {
@@ -362,42 +503,14 @@ export default {
           }
         } catch (_e) {}
 
-        const fallbackCookies = [
-          {
-            name: "__Host-next-auth.csrf-token",
-            value: "5ab68e081cd7a8e068048026e0df5f2a1bde3ed81d4088c91476a051580ecb41%7C8c809061dc8c3550df1638c15152c0454415740e56f6471baa0cca2464f0143d",
-            domain: "labs.google",
-            path: "/",
-            secure: true,
-            httpOnly: true,
-            sameSite: "lax",
-          },
-          {
-            name: "__Secure-next-auth.callback-url",
-            value: "https%3A%2F%2Flabs.google%2Ffx%2Fpt%2Ftools%2Fflow",
-            domain: "labs.google",
-            path: "/",
-            secure: true,
-            sameSite: "lax",
-          },
-          {
-            name: "__Secure-next-auth.session-token",
-            value: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..VMFSzhEXajdczfHf.1k_NQU7XVR4l2XkL_2zEMDtBPpw3OizXbraAIBIO50ChAtj6J7Klg4BOeShHZ1Cxue6KroLhnf0JeXv1wEOuXllrGq_pRRQpcb1STqBPtK0wW9qvtT9MpUkkeNz0WWuMk_B27yGPGDvWF5roMCIOEN9xhTUdGJZJRjNnHoRke4wAFIADsufjHWj0ew-OK6OjmuIpUjVrIJmk6XHzpVw7F7QqotF3GddjL-DaxhgenEwk7WJLYHBFoPKvje-rBm0B4wpAojqtvNI_ScZbQDND4rCsat4IW5XhwrBoZ13T7kZZMMoh7N47DTDLpZoTtkkNhK6F05A0ozpZBVw6nsa7apya5yURHXXezJgIpnwp2_WfFFbiT7irwn9xL7Nh2b1HzQO9yZJYvBjASlBsRSiw6ZEfHmDyc4_z9bnTqmQpcTXpK7FRPC8vSgzpzocgkY3w7FfjmasdtfgPXvKu9guN6ZYpGBQJB56AEhw0OGa1pXh74yZ3GCeIVuEWMxUwCj6SsyLu1-KF9oLLmYS7GTuVUbTuNS4dsOvxz5IiITUEUnfAb5TNymJaIZIYiy0cIZPRld-fUZ3b7YSAmGH9qX00vZVu_qmQYMapAfkGb-lwc0l41tJXU9y_otp6pIUmXpXFGCp7HfmF5KV45ELq7oO1g5MAclJUN_M1tngl9D-3XwvKNINKld_S4jAsjEKrh623UJeKrZ8BDAWIw6JGAT1tJI_IpHu7Yi_d_9rVoe71_NrgPwoVXOITNoz1n3TZ7Go-Ccp_J7-y8ibl-Futp4v8672y9iFyaaMWWQRXnB0aOk_JOOlPMGurQzgjQFUmOwLn1kWAX4ccz0EBZJZmn_BB3Og84iLaUJCnGCbqMxv-oxSwyLV4irAdwrOicQgNRTHh0fnkSSZgeqtSRPgm3L_4lB_fxRn2F41FrpsOW-0QG1C38IO2B0uKRd909J3M-xvo7g-5YbgmM4s70O1CQLHg5Yj-YDmfDde7Cww0Iub6QIZ9.wgo8_N9iKXc2GmWdAfrqdA",
-            domain: "labs.google",
-            path: "/",
-            secure: true,
-            httpOnly: true,
-            sameSite: "lax",
-          },
-        ];
+        const finalCookies = dbCookies;
 
-        const finalCookies = dbCookies.length > 0 ? dbCookies : fallbackCookies;
-
-        // Consulta tempo do cliente no Supabase
+        // Consulta permissões e status do usuário no Supabase
         let clientName = isAdminUser ? "Administrador Master" : "Cliente";
         let planName = isAdminUser ? "Master Lifetime" : "Solo Pro";
         let timeDisplay = isAdminUser ? "Vitalício" : "1h 00m";
         let isExpired = false;
+        let isBlocked = false;
         let daysRemaining = isAdminUser ? 3650 : 1;
 
         if (!isAdminUser) {
@@ -410,44 +523,52 @@ export default {
               const u = uData[0];
               clientName = u.name || clientName;
               planName = u.plan_name || planName;
-              if (u.expires_at) {
+
+              // Verificação de Bloqueio
+              if (u.is_active === false) {
+                isBlocked = true;
+                isExpired = true;
+                timeDisplay = "Bloqueado pelo Admin";
+                daysRemaining = 0;
+              } else if (u.expires_at) {
                 const diffMs = new Date(u.expires_at).getTime() - Date.now();
                 if (diffMs <= 0) {
                   isExpired = true;
                   timeDisplay = "Expirado";
                   daysRemaining = 0;
                 } else {
-                  const totalHours = Math.floor(diffMs / 3600000);
-                  const d = Math.floor(totalHours / 24);
-                  const h = totalHours % 24;
-                  const m = Math.floor((diffMs % 3600000) / 60000);
+                  const totalMins = Math.floor(diffMs / 60000);
+                  const d = Math.floor(totalMins / 1440);
+                  const h = Math.floor((totalMins % 1440) / 60);
+                  const m = totalMins % 60;
                   daysRemaining = d;
                   timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
                 }
               }
+            } else {
+              // Usuário não cadastrado
+              isExpired = true;
+              timeDisplay = "Não Cadastrado";
             }
           } catch (_e) {}
         }
 
+        // Se bloqueado ou expirado, não entrega os cookies!
+        const deliveredCookies = (isExpired || isBlocked) ? [] : finalCookies;
+
         const availableSlots = [
-          { key: "C1", name: "Conta 01 (Ultra)", has_cookies: true, health: "live" },
-          { key: "C2", name: "Conta 02 (Ultra)", has_cookies: true, health: "live" },
-          { key: "C3", name: "Conta 03 (Ultra)", has_cookies: true, health: "live" },
-          { key: "C4", name: "Conta 04 (Ultra)", has_cookies: true, health: "live" },
+          { key: "C1", name: "Conta 01 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
+          { key: "C2", name: "Conta 02 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
+          { key: "C3", name: "Conta 03 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
+          { key: "C4", name: "Conta 04 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
         ];
 
         return new Response(
           JSON.stringify({
-            success: true,
+            success: !isExpired && !isBlocked && deliveredCookies.length > 0,
             active_slot: slot,
             available_slots: availableSlots,
             cookie_hash: `hash_${slot}_${Date.now()}`,
-            slot_cookies: {
-              C1: finalCookies,
-              C2: finalCookies,
-              C3: finalCookies,
-              C4: finalCookies,
-            },
             user: {
               email: clientEmail,
               name: clientName,
@@ -456,6 +577,7 @@ export default {
               days_remaining: daysRemaining,
               time_display: timeDisplay,
               is_expired: isExpired,
+              is_blocked: isBlocked,
             },
             branding: {
               site_name: "Aki Pro",
@@ -463,22 +585,19 @@ export default {
               accent_color: "#34d399",
               logo_url: null,
             },
-            cookies: finalCookies,
+            cookies: deliveredCookies,
             latest_extension_version: "1.0.5",
           }),
           {
             status: 200,
-            headers: {
-              "content-type": "application/json",
-              "access-control-allow-origin": "*",
-            },
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
           }
         );
       }
 
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

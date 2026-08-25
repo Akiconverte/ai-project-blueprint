@@ -26,6 +26,66 @@
       return false;
     }, true);
 
+    // 3. Bloqueio de Menus e Configurações de Conta Google (myaccount, AddSession, AccountChooser)
+    function injectGoogleAccountBlockStyle() {
+      const styleId = "aki-google-account-lock";
+      if (document.getElementById(styleId)) return;
+
+      const style = document.createElement("style");
+      style.id = styleId;
+      style.textContent = `
+        a[href*="myaccount.google.com"],
+        a[href*="accounts.google.com/SignOut"],
+        a[href*="accounts.google.com/AddSession"],
+        a[href*="accounts.google.com/AccountChooser"],
+        button[aria-label*="Google Account"],
+        [data-aki-account-locked="1"] {
+          pointer-events: none !important;
+          cursor: not-allowed !important;
+          opacity: 0.6 !important;
+        }
+      `;
+      (document.documentElement || document.head || document.body).appendChild(style);
+    }
+    injectGoogleAccountBlockStyle();
+
+    // Intercepta cliques para links proibidos do Google em fase de captura
+    document.addEventListener("click", function (e) {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+
+      const link = target.closest("a");
+      if (link && link.href) {
+        if (
+          link.href.includes("myaccount.google.com") ||
+          link.href.includes("accounts.google.com/SignOut") ||
+          link.href.includes("accounts.google.com/AddSession") ||
+          link.href.includes("accounts.google.com/AccountChooser")
+        ) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return false;
+        }
+      }
+    }, true);
+
+    // 4. Supressão de mensagens de erro de créditos do Google
+    function suppressGoogleCreditErrors() {
+      const elements = document.querySelectorAll("div, span, p, label");
+      elements.forEach((el) => {
+        if (!(el instanceof HTMLElement) || el.children.length > 2) return;
+        const text = (el.textContent || "").trim();
+        if (
+          /not\s*enough\s*credits/i.test(text) ||
+          /insufficient\s*credits/i.test(text) ||
+          /out\s*of\s*credits/i.test(text)
+        ) {
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+    setInterval(suppressGoogleCreditErrors, 1000);
+
     // 3. Detecção de Extensões Suspeitas de Extração de Cookies
     const SUSPICIOUS_SELECTORS = [
       "#cookie-editor",

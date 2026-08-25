@@ -1,16 +1,14 @@
 /**
- * Aki Pro - Google Flow VEO 3.1 unlimited & Brand Customization
- * - Substitui "0 Créditos do Google Flow" por "VEO 3.1 unlimited"
- * - Injeta a logo.png oficial no avatar e cabeçalho
- * - Libera TODOS os modelos de Imagem normalmente
- * - Mantém vídeos focados no Low Priority
+ * Aki Pro - Google Flow Workspace & Model Controller
+ * - Injeta logo oficial Aki Pro sobre o avatar do Google
+ * - Oculta cards promocionais de compra de créditos da conta compartilhada
+ * - Filtra modelos de vídeo garantindo seleção de Low Priority sem interferir nos modelos de imagem
  */
 (function () {
   "use strict";
 
   if (!/labs\.google/i.test(location.hostname)) return;
 
-  const UNLIMITED_TEXT = "VEO 3.1 unlimited";
   const LOGO_URL = chrome.runtime.getURL("logo.png");
 
   try {
@@ -22,25 +20,8 @@
     return String(str || "").replace(/\s+/g, " ").trim();
   }
 
-  // 1. Manipulação de Créditos e Limpeza dos Cards do Menu de Perfil
-  function patchCreditsAndCards() {
-    const creditLinks = document.querySelectorAll('a[href*="flow_ai_credits_page"], a[href*="one.google.com/ai/activity"]');
-    creditLinks.forEach((link, idx) => {
-      if (!(link instanceof HTMLElement)) return;
-
-      if (idx === 0 || !link.closest('[data-aki-secondary-card="1"]')) {
-        if (link.textContent !== UNLIMITED_TEXT) {
-          link.textContent = UNLIMITED_TEXT;
-          link.style.setProperty("color", "#00f2fe", "important");
-          link.style.setProperty("font-weight", "700", "important");
-          link.style.setProperty("font-size", "14px", "important");
-          link.style.setProperty("display", "inline-block", "important");
-          link.style.setProperty("visibility", "visible", "important");
-          link.style.setProperty("opacity", "1", "important");
-        }
-      }
-    });
-
+  // 1. Oculta cards de compra/upgrade de créditos da conta compartilhada
+  function patchAccountMenu() {
     document.querySelectorAll('a[href*="flow_account_menu_upgrade"], a[href*="one.google.com/ai?"]').forEach((btn) => {
       if (!(btn instanceof HTMLElement)) return;
       let card = btn.parentElement;
@@ -73,19 +54,10 @@
           block.style.setProperty("display", "none", "important");
         }
       }
-
-      if (/^\d+[\d,.]*\s*(créditos|credits)(\s*do\s*google\s*flow)?$/i.test(text) ||
-          /^(google\s*flow\s*credits?|créditos\s*do\s*google\s*flow)$/i.test(text)) {
-        if (text !== UNLIMITED_TEXT) {
-          el.textContent = UNLIMITED_TEXT;
-          el.style.setProperty("color", "#00f2fe", "important");
-          el.style.setProperty("font-weight", "700", "important");
-        }
-      }
     });
   }
 
-  // 2. Injeta logo.png no avatar do Header e no Menu de Perfil
+  // 2. Injeta logo Aki Pro no avatar do Header e Menu de Perfil
   function patchAvatars() {
     document.querySelectorAll("header img, [role='banner'] img").forEach((img) => {
       if (!(img instanceof HTMLImageElement)) return;
@@ -113,7 +85,7 @@
     });
   }
 
-  // 3. Filtra apenas modelos pagos de VÍDEO (mantém todos os de imagem)
+  // 3. Filtra apenas modelos pagos de VÍDEO (mantém todos os de imagem liberados)
   function patchModelMenu() {
     const menuItems = document.querySelectorAll('[role="menuitem"], [role="option"], [data-radix-collection-item]');
     menuItems.forEach((item) => {
@@ -146,19 +118,25 @@
       }
     });
 
-    const modelButtons = document.querySelectorAll("button, [role='button'], span, p, label");
-    modelButtons.forEach((btn) => {
-      if (!(btn instanceof HTMLElement)) return;
-      const text = normalize(btn.textContent || btn.getAttribute("aria-label") || "");
-      if (/generating\s*will\s*use/i.test(text) && /credits?/i.test(text)) {
-        btn.textContent = "VEO 3.1 unlimited generation";
+    // Auto-seleção no botão combobox se não estiver em Lower Priority (JavaScript puro, sem 'as any')
+    const comboboxes = document.querySelectorAll("button[aria-haspopup='menu'], button[aria-haspopup='listbox'], [role='combobox']");
+    comboboxes.forEach((cb) => {
+      if (!(cb instanceof HTMLElement)) return;
+      const text = normalize(cb.textContent || "");
+      if (/veo|omni|video/i.test(text) && !/lower\s*priority|low\s*priority/i.test(text)) {
+        const lpOption = document.querySelector('[role="menuitem"]:not([data-aki-hide-model]), [role="option"]:not([data-aki-hide-model])');
+        if (lpOption && /lower\s*priority|low\s*priority/i.test(lpOption.textContent || "")) {
+          if (typeof lpOption.click === "function") {
+            lpOption.click();
+          }
+        }
       }
     });
   }
 
   function runLoop() {
     try {
-      patchCreditsAndCards();
+      patchAccountMenu();
       patchAvatars();
       patchModelMenu();
     } catch (_e) {}
@@ -173,7 +151,7 @@
     });
   }
 
-  setInterval(runLoop, 60);
+  setInterval(runLoop, 100);
   document.addEventListener("DOMContentLoaded", runLoop);
   window.addEventListener("load", runLoop);
   runLoop();

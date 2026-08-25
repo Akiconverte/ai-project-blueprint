@@ -1,6 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Clock, User, Shield, Trash2, CalendarPlus, CheckCircle2, AlertCircle, Zap } from "lucide-react";
+import {
+  Plus,
+  Clock,
+  User,
+  Shield,
+  Trash2,
+  CalendarPlus,
+  CheckCircle2,
+  AlertCircle,
+  Zap,
+  Lock,
+  Unlock,
+  KeyRound,
+  ShieldAlert,
+  Search,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -45,21 +60,22 @@ export const Route = createFileRoute("/users")({
 function UsersManagementPage({ email }: { email: string | undefined }) {
   const isMaster = isAdmin(email);
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
 
-  // Form states - Default: 1 Hora (Teste Gratuito)
+  // Form states - Default: 1 Hora de Teste
   const [name, setName] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [password, setPassword] = useState("123456");
   const [planName, setPlanName] = useState("Solo Pro");
   const [durationValue, setDurationValue] = useState(1);
-  const [durationUnit, setDurationUnit] = useState<"hours" | "days">("hours");
+  const [durationUnit, setDurationUnit] = useState<"minutes" | "hours" | "days" | "months">("hours");
 
   // Renew states
   const [renewValue, setRenewValue] = useState(30);
-  const [renewUnit, setRenewUnit] = useState<"hours" | "days">("days");
+  const [renewUnit, setRenewUnit] = useState<"minutes" | "hours" | "days" | "months">("days");
 
   // Fetch users direto do Supabase client_users
   const usersQuery = useQuery<UserItem[]>({
@@ -90,21 +106,17 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
           const expiresAtStr = row.expires_at || new Date(Date.now() + 3600000).toISOString();
           const diffMs = new Date(expiresAtStr).getTime() - Date.now();
           const isExpired = diffMs <= 0;
+          const isActive = row.is_active !== false;
 
           let display = "Expirado";
-          if (!isExpired) {
-            const totalHours = Math.floor(diffMs / 3600000);
-            const days = Math.floor(totalHours / 24);
-            const hours = totalHours % 24;
-            const minutes = Math.floor((diffMs % 3600000) / 60000);
-
-            if (days > 0) {
-              display = `${days}d ${hours}h ${minutes}m`;
-            } else if (hours > 0) {
-              display = `${hours}h ${minutes}m`;
-            } else {
-              display = `${minutes}m`;
-            }
+          if (!isActive) {
+            display = "Bloqueado";
+          } else if (!isExpired) {
+            const totalMins = Math.floor(diffMs / 60000);
+            const days = Math.floor(totalMins / 1440);
+            const hours = Math.floor((totalMins % 1440) / 60);
+            const mins = totalMins % 60;
+            display = days > 0 ? `${days}d ${hours}h ${mins}m` : (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
           }
 
           return {
@@ -114,9 +126,9 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
             planName: row.plan_name || "Solo Pro",
             timeDisplay: display,
             isExpired,
-            isActive: row.is_active ?? true,
+            isActive,
             role: row.role || "user",
-            expiresAt: row.expires_at,
+            expiresAt: expiresAtStr,
           };
         });
       }
@@ -124,29 +136,31 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
     },
   });
 
-  // Create User Mutation (Padrão 1 hora de teste se não alterado)
+  // Create User Mutation
   const createMutation = useMutation({
-    mutationFn: async (payload: { name: string; email: string; planName: string; value: number; unit: "hours" | "days" }) => {
-      const ms = payload.unit === "hours" ? payload.value * 3600000 : payload.value * 86400000;
-      const expiresAt = new Date(Date.now() + ms).toISOString();
-
-      const { error } = await supabase.from("client_users" as any).insert({
-        name: payload.name,
-        email: payload.email.toLowerCase().trim(),
-        plan_name: payload.planName,
-        role: "user",
-        expires_at: expiresAt,
-        is_active: true,
-      } as any);
-
-      if (error) throw error;
-      return { success: true };
+    mutationFn: async (payload: {
+      name: string;
+      email: string;
+      password: string;
+      planName: string;
+      value: number;
+      unit: "minutes" | "hours" | "days" | "months";
+    }) => {
+      const resp = await fetch("/api/admin/users/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!data.success) throw new Error(data.error || "Erro ao cadastrar usuário.");
+      return data;
     },
     onSuccess: () => {
       toast.success("Cliente cadastrado com sucesso!");
       setCreateOpen(false);
       setName("");
       setUserEmail("");
+      setPassword("123456");
       setDurationValue(1);
       setDurationUnit("hours");
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
@@ -156,27 +170,49 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
     },
   });
 
+  // Toggle Block/Unblock Mutation
+  const toggleBlockMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      const resp = await fetch("/api/admin/users/toggle-block", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, is_active: isActive }),
+      });
+      const data = await resp.json();
+      if (!data.success) throw new Error(data.error || "Erro ao alterar status.");
+      return data;
+    },
+    onSuccess: (_, vars) => {
+      toast.success(vars.isActive ? "Usuário desbloqueado com sucesso!" : "Usuário bloqueado imediatamente!");
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao alterar status do usuário.");
+    },
+  });
+
   // Renew Time Mutation
   const renewMutation = useMutation({
-    mutationFn: async ({ id, value, unit }: { id: string; value: number; unit: "hours" | "days" }) => {
-      const target = (usersQuery.data || []).find((u) => u.id === id);
-      const baseTime = (target && !target.isExpired && target.expiresAt)
-        ? new Date(target.expiresAt).getTime()
-        : Date.now();
-
-      const ms = unit === "hours" ? value * 3600000 : value * 86400000;
-      const nextExpiresAt = new Date(baseTime + ms).toISOString();
-
-      const { error } = await supabase
-        .from("client_users" as any)
-        .update({ expires_at: nextExpiresAt } as any)
-        .eq("id", id);
-
-      if (error) throw error;
-      return { success: true };
+    mutationFn: async ({
+      id,
+      value,
+      unit,
+    }: {
+      id: string;
+      value: number;
+      unit: "minutes" | "hours" | "days" | "months";
+    }) => {
+      const resp = await fetch("/api/admin/users/renew", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, value, unit }),
+      });
+      const data = await resp.json();
+      if (!data.success) throw new Error(data.error || "Erro ao renovar tempo.");
+      return data;
     },
     onSuccess: () => {
-      toast.success("Tempo de acesso renovado!");
+      toast.success("Tempo de acesso renovado e ativado!");
       setRenewOpen(false);
       setSelectedUser(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
@@ -193,427 +229,453 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
       return { success: true };
     },
     onSuccess: () => {
-      toast.success("Usuário removido.");
+      toast.success("Usuário removido com sucesso.");
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
     },
   });
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!userEmail) return toast.error("Informe o e-mail.");
-    createMutation.mutate({ name, email: userEmail, planName, value: durationValue, unit: durationUnit });
-  };
-
-  const handleRenew = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedUser) return;
-    renewMutation.mutate({ id: selectedUser.id, value: renewValue, unit: renewUnit });
-  };
-
-  const users = usersQuery.data || [];
-
-  if (!isMaster) {
-    return (
-      <AppShell email={email}>
-        <div className="max-w-md mx-auto my-12 bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 mx-auto flex items-center justify-center">
-            <Shield className="w-6 h-6" />
-          </div>
-          <h2 className="text-xl font-bold text-white">Acesso Restrito ao Administrador</h2>
-          <p className="text-sm text-slate-400">
-            Apenas o Administrador Master (<span className="text-cyan-400 font-mono">{MASTER_ADMIN_EMAIL}</span>) tem permissão para cadastrar e gerenciar contas de clientes.
-          </p>
-        </div>
-      </AppShell>
-    );
-  }
+  const users = (usersQuery.data || []).filter(
+    (u) =>
+      u.name.toLowerCase().includes(search.toLowerCase()) ||
+      u.email.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <AppShell email={email}>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <AppShell activeTab="users">
+      <div className="space-y-6 max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/60 p-6 rounded-2xl border border-slate-800 backdrop-blur-xl">
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Shield className="w-6 h-6 text-cyan-400" /> Gerenciamento de Usuários
-            </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Controle de acessos e tempo de validade dos clientes na extensão Aki Pro.
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-black tracking-tight text-white">Controle de Usuários & Prazos</h1>
+              <span className="bg-cyan-500/10 text-cyan-400 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-cyan-500/20">
+                Admin Master
+              </span>
+            </div>
+            <p className="text-slate-400 text-xs mt-1">
+              Cadastre clientes com senha, defina prazos flexíveis (minutos, horas, dias ou meses) e bloqueie acessos em tempo real.
             </p>
           </div>
+
           <Button
-            onClick={() => {
-              setDurationValue(1);
-              setDurationUnit("hours");
-              setCreateOpen(true);
-            }}
-            className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold shadow-lg shadow-cyan-500/20"
+            onClick={() => setCreateOpen(true)}
+            className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold gap-2 shadow-lg shadow-cyan-500/20"
           >
-            <Plus className="w-4 h-4 mr-1.5" /> Novo Cliente (1h Teste Padrão)
+            <Plus className="size-4" />
+            <span>Cadastrar Cliente</span>
           </Button>
         </div>
 
-        {/* Lista de Usuários */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {users.map((u) => (
-            <div
-              key={u.id}
-              className="bg-slate-900/70 border border-slate-800 hover:border-slate-700 rounded-xl p-5 flex flex-col justify-between backdrop-blur-sm transition-all"
-            >
-              <div>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center font-bold text-cyan-400 text-sm">
-                      {u.name.substring(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-white text-base leading-tight flex items-center gap-1.5">
-                        {u.name}
-                        {u.role === "admin" && (
-                          <span className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold">ADMIN</span>
-                        )}
-                      </h3>
-                      <p className="text-xs text-cyan-400/90 font-mono mt-0.5">{u.email}</p>
-                    </div>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full ${
-                      u.isExpired
-                        ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                        : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                    }`}
-                  >
-                    {u.isExpired ? "Expirado" : "Ativo"}
-                  </span>
-                </div>
+        {/* Search & Stats */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute left-3 top-3 size-4 text-slate-500" />
+            <Input
+              placeholder="Buscar por nome ou e-mail..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-slate-900 border-slate-800 pl-9 text-white placeholder:text-slate-500 h-10"
+            />
+          </div>
 
-                <div className="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-slate-500 uppercase font-semibold text-[10px] block">Plano</span>
-                    <span className="text-slate-200 font-medium">{u.planName}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 uppercase font-semibold text-[10px] block">Tempo Restante</span>
-                    <span className={`font-mono font-semibold ${u.isExpired ? "text-rose-400" : "text-cyan-400"}`}>
-                      {u.timeDisplay}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ações */}
-              <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center gap-2">
-                {u.role !== "admin" && (
-                  <Button
-                    onClick={() => {
-                      setSelectedUser(u);
-                      setRenewValue(30);
-                      setRenewUnit("days");
-                      setRenewOpen(true);
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 bg-slate-800/60 border-slate-700 hover:bg-cyan-500/10 hover:border-cyan-500/40 text-cyan-300 text-xs"
-                  >
-                    <Clock className="w-3.5 h-3.5 mr-1.5" /> Ajustar Tempo
-                  </Button>
-                )}
-                {u.role !== "admin" && (
-                  <Button
-                    onClick={() => {
-                      if (confirm(`Remover o acesso de ${u.name}?`)) {
-                        deleteMutation.mutate(u.id);
-                      }
-                    }}
-                    variant="ghost"
-                    size="sm"
-                    className="text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 px-2.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
+          <div className="text-xs text-slate-400 font-medium">
+            Total: <span className="text-white font-bold">{users.length}</span> usuários
+          </div>
         </div>
+
+        {/* Users Table */}
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-slate-300">
+              <thead className="bg-slate-950/80 text-xs uppercase text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th className="px-6 py-4 font-semibold">Usuário</th>
+                  <th className="px-6 py-4 font-semibold">Plano</th>
+                  <th className="px-6 py-4 font-semibold">Tempo Restante</th>
+                  <th className="px-6 py-4 font-semibold">Status</th>
+                  <th className="px-6 py-4 font-semibold text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
+                      Nenhum usuário cadastrado até o momento.
+                    </td>
+                  </tr>
+                ) : (
+                  users.map((u) => {
+                    const isMasterUser = u.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+
+                    return (
+                      <tr key={u.id} className="hover:bg-slate-800/40 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="size-9 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold text-xs">
+                              {u.name.substring(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="font-semibold text-white flex items-center gap-1.5">
+                                {u.name}
+                                {isMasterUser && (
+                                  <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-1.5 py-0.2 rounded font-bold">
+                                    MASTER
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-400">{u.email}</div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-cyan-300 border border-slate-700">
+                            {u.planName}
+                          </span>
+                        </td>
+
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-1.5">
+                            <Clock className="size-4 text-cyan-400" />
+                            <span
+                              className={`font-semibold text-xs ${
+                                isMasterUser
+                                  ? "text-cyan-400"
+                                  : !u.isActive
+                                  ? "text-red-400"
+                                  : u.isExpired
+                                  ? "text-red-400"
+                                  : "text-emerald-400"
+                              }`}
+                            >
+                              {u.timeDisplay}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="px-6 py-4">
+                          {isMasterUser ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400">
+                              <CheckCircle2 className="size-3.5" /> Ativo Vitalício
+                            </span>
+                          ) : !u.isActive ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                              <Lock className="size-3.5" /> Bloqueado
+                            </span>
+                          ) : u.isExpired ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                              <AlertCircle className="size-3.5" /> Expirado
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                              <CheckCircle2 className="size-3.5" /> Ativo
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-6 py-4 text-right">
+                          {!isMasterUser && (
+                            <div className="flex items-center justify-end gap-2">
+                              {/* Botão de Bloquear / Desbloquear */}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => toggleBlockMutation.mutate({ id: u.id, isActive: !u.isActive })}
+                                className={`h-8 text-xs font-semibold ${
+                                  u.isActive
+                                    ? "border-amber-500/30 text-amber-400 hover:bg-amber-500/10"
+                                    : "border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
+                                }`}
+                              >
+                                {u.isActive ? (
+                                  <>
+                                    <Lock className="size-3.5 mr-1" />
+                                    <span>Bloquear</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Unlock className="size-3.5 mr-1" />
+                                    <span>Desbloquear</span>
+                                  </>
+                                )}
+                              </Button>
+
+                              {/* Botão de Renovar Prazo */}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedUser(u);
+                                  setRenewOpen(true);
+                                }}
+                                className="h-8 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 text-xs font-semibold"
+                              >
+                                <CalendarPlus className="size-3.5 mr-1" />
+                                <span>Renovar</span>
+                              </Button>
+
+                              {/* Botão de Excluir */}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  if (confirm(`Tem certeza que deseja excluir ${u.name}?`)) {
+                                    deleteMutation.mutate(u.id);
+                                  }
+                                }}
+                                className="h-8 text-slate-500 hover:text-red-400 hover:bg-red-500/10"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Modal: Cadastrar Novo Cliente */}
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogContent className="bg-slate-900 border-slate-800 text-white max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2">
+                <Plus className="size-5 text-cyan-400" />
+                Cadastrar Novo Cliente
+              </DialogTitle>
+              <DialogDescription className="text-slate-400 text-xs">
+                Crie o acesso com senha e defina o tempo de teste ou assinatura.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">Nome do Cliente</Label>
+                <Input
+                  placeholder="Ex: João da Silva"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="bg-slate-950 border-slate-800 text-white h-10"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">E-mail de Acesso</Label>
+                <Input
+                  type="email"
+                  placeholder="cliente@exemplo.com"
+                  value={userEmail}
+                  onChange={(e) => setUserEmail(e.target.value)}
+                  className="bg-slate-950 border-slate-800 text-white h-10"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium flex items-center gap-1.5">
+                  <KeyRound className="size-3.5 text-cyan-400" />
+                  Senha de Acesso
+                </Label>
+                <Input
+                  type="text"
+                  placeholder="Ex: 123456"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="bg-slate-950 border-slate-800 text-white h-10 font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">Plano</Label>
+                <Input
+                  value={planName}
+                  onChange={(e) => setPlanName(e.target.value)}
+                  className="bg-slate-950 border-slate-800 text-white h-10"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">Tempo de Acesso</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={durationValue}
+                    onChange={(e) => setDurationValue(Number(e.target.value))}
+                    className="bg-slate-950 border-slate-800 text-white h-10"
+                  />
+                  <select
+                    value={durationUnit}
+                    onChange={(e) => setDurationUnit(e.target.value as any)}
+                    className="bg-slate-950 border border-slate-800 rounded-md text-white px-3 text-xs h-10 focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="minutes">Minuto(s)</option>
+                    <option value="hours">Hora(s)</option>
+                    <option value="days">Dia(s)</option>
+                    <option value="months">Mês(es)</option>
+                  </select>
+                </div>
+
+                {/* Presets rápidos */}
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => { setDurationValue(15); setDurationUnit("minutes"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-cyan-400 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    15 Min
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setDurationValue(1); setDurationUnit("hours"); }}
+                    className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2 py-1 rounded font-bold"
+                  >
+                    1h (Teste Padrão)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setDurationValue(24); setDurationUnit("hours"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    24h
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setDurationValue(7); setDurationUnit("days"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    7 Dias
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setDurationValue(1); setDurationUnit("months"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    1 Mês
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="mt-4">
+              <Button variant="ghost" onClick={() => setCreateOpen(false)} className="text-slate-400">
+                Cancelar
+              </Button>
+              <Button
+                disabled={createMutation.isPending || !userEmail.trim()}
+                onClick={() =>
+                  createMutation.mutate({
+                    name: name.trim() || userEmail.split("@")[0],
+                    email: userEmail.trim(),
+                    password: password.trim() || "123456",
+                    planName,
+                    value: durationValue,
+                    unit: durationUnit,
+                  })
+                }
+                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold"
+              >
+                {createMutation.isPending ? "Cadastrando..." : "Cadastrar Cliente"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal: Renovar Tempo de Acesso */}
+        <Dialog open={renewOpen} onOpenChange={setRenewOpen}>
+          <DialogContent className="bg-slate-900 border-slate-800 text-white max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2">
+                <CalendarPlus className="size-5 text-cyan-400" />
+                Renovar Tempo de Acesso
+              </DialogTitle>
+              <DialogDescription className="text-slate-400 text-xs">
+                Adicione mais tempo para <span className="text-white font-semibold">{selectedUser?.name}</span> ({selectedUser?.email}).
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">Tempo a Adicionar</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={renewValue}
+                    onChange={(e) => setRenewValue(Number(e.target.value))}
+                    className="bg-slate-950 border-slate-800 text-white h-10"
+                  />
+                  <select
+                    value={renewUnit}
+                    onChange={(e) => setRenewUnit(e.target.value as any)}
+                    className="bg-slate-950 border border-slate-800 rounded-md text-white px-3 text-xs h-10 focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="minutes">Minuto(s)</option>
+                    <option value="hours">Hora(s)</option>
+                    <option value="days">Dia(s)</option>
+                    <option value="months">Mês(es)</option>
+                  </select>
+                </div>
+
+                {/* Presets rápidos */}
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => { setRenewValue(30); setRenewUnit("minutes"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-cyan-400 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    +30 Min
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRenewValue(1); setRenewUnit("hours"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-cyan-400 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    +1 Hora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRenewValue(7); setRenewUnit("days"); }}
+                    className="text-[11px] bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 px-2 py-1 rounded"
+                  >
+                    +7 Dias
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRenewValue(1); setRenewUnit("months"); }}
+                    className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2 py-1 rounded font-bold"
+                  >
+                    +1 Mês
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="mt-4">
+              <Button variant="ghost" onClick={() => setRenewOpen(false)} className="text-slate-400">
+                Cancelar
+              </Button>
+              <Button
+                disabled={renewMutation.isPending || !selectedUser}
+                onClick={() =>
+                  selectedUser &&
+                  renewMutation.mutate({
+                    id: selectedUser.id,
+                    value: renewValue,
+                    unit: renewUnit,
+                  })
+                }
+                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold"
+              >
+                {renewMutation.isPending ? "Renovando..." : "Confirmar Renovação"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
-
-      {/* Modal Criar Cliente com 1 Hora Teste Padrão */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Criar Acesso de Cliente</DialogTitle>
-            <DialogDescription className="text-slate-400">
-              Novas contas iniciam por padrão com <strong>1 Hora de Teste Gratuito</strong> ou o tempo que você definir.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleCreate} className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">Nome do Cliente</Label>
-              <Input
-                placeholder="Ex: Maicon Silva"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="bg-slate-950 border-slate-800"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">E-mail do Cliente</Label>
-              <Input
-                type="email"
-                placeholder="cliente@gmail.com"
-                value={userEmail}
-                onChange={(e) => setUserEmail(e.target.value)}
-                className="bg-slate-950 border-slate-800"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">Plano</Label>
-              <Input
-                value={planName}
-                onChange={(e) => setPlanName(e.target.value)}
-                className="bg-slate-950 border-slate-800"
-              />
-            </div>
-
-            {/* Presets Rápidos de Tempo */}
-            <div className="space-y-2">
-              <Label className="text-xs text-slate-300">Tempo de Acesso</Label>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => { setDurationValue(1); setDurationUnit("hours"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    durationValue === 1 && durationUnit === "hours"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  ⚡ 1 Hora (Teste)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDurationValue(24); setDurationUnit("hours"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    durationValue === 24 && durationUnit === "hours"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  🕒 24 Horas
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDurationValue(7); setDurationUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    durationValue === 7 && durationUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  📅 7 Dias
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDurationValue(30); setDurationUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    durationValue === 30 && durationUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  💎 30 Dias (1 Mês)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDurationValue(60); setDurationUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    durationValue === 60 && durationUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  🚀 60 Dias
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setDurationValue(365); setDurationUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    durationValue === 365 && durationUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  👑 1 Ano
-                </button>
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <Input
-                  type="number"
-                  min="1"
-                  value={durationValue}
-                  onChange={(e) => setDurationValue(Number(e.target.value))}
-                  className="bg-slate-950 border-slate-800 font-mono w-2/3"
-                  required
-                />
-                <select
-                  value={durationUnit}
-                  onChange={(e) => setDurationUnit(e.target.value as "hours" | "days")}
-                  className="bg-slate-950 border border-slate-800 text-white rounded-md px-3 text-xs w-1/3 outline-none"
-                >
-                  <option value="hours">Horas</option>
-                  <option value="days">Dias</option>
-                </select>
-              </div>
-            </div>
-
-            <DialogFooter className="pt-3">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setCreateOpen(false)}
-                className="text-slate-400"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
-              >
-                {createMutation.isPending ? "Criando..." : "Salvar Cliente"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal Ajustar / Renovar Tempo */}
-      <Dialog open={renewOpen} onOpenChange={setRenewOpen}>
-        <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Ajustar Tempo de Acesso</DialogTitle>
-            <DialogDescription className="text-slate-400">
-              Defina o tempo adicional de validade para {selectedUser?.name} ({selectedUser?.email}).
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleRenew} className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label className="text-xs text-slate-300">Escolha o Prazo</Label>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => { setRenewValue(1); setRenewUnit("hours"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    renewValue === 1 && renewUnit === "hours"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  ⚡ 1 Hora
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRenewValue(24); setRenewUnit("hours"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    renewValue === 24 && renewUnit === "hours"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  🕒 24 Horas
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRenewValue(7); setRenewUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    renewValue === 7 && renewUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  📅 7 Dias
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRenewValue(30); setRenewUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    renewValue === 30 && renewUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  💎 30 Dias
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRenewValue(60); setRenewUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    renewValue === 60 && renewUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  🚀 60 Dias
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRenewValue(365); setRenewUnit("days"); }}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded border transition-all ${
-                    renewValue === 365 && renewUnit === "days"
-                      ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                      : "bg-slate-950 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  👑 1 Ano
-                </button>
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <Input
-                  type="number"
-                  min="1"
-                  value={renewValue}
-                  onChange={(e) => setRenewValue(Number(e.target.value))}
-                  className="bg-slate-950 border-slate-800 font-mono w-2/3"
-                  required
-                />
-                <select
-                  value={renewUnit}
-                  onChange={(e) => setRenewUnit(e.target.value as "hours" | "days")}
-                  className="bg-slate-950 border border-slate-800 text-white rounded-md px-3 text-xs w-1/3 outline-none"
-                >
-                  <option value="hours">Horas</option>
-                  <option value="days">Dias</option>
-                </select>
-              </div>
-            </div>
-
-            <DialogFooter className="pt-3">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setRenewOpen(false)}
-                className="text-slate-400"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={renewMutation.isPending}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
-              >
-                {renewMutation.isPending ? "Salvando..." : "Confirmar Alteração"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </AppShell>
   );
 }

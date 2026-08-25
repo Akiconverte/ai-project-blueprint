@@ -1,6 +1,7 @@
 /**
  * MAIN world: Força EXCLUSIVAMENTE as requisições de geração de VÍDEO para Lower Priority
- * Modelos de IMAGEM permanecem 100% liberados em todas as resoluções e versões!
+ * - Limita as alterações apenas para endpoints de geração de mídia
+ * - Modelos de IMAGEM permanecem 100% intactos e liberados
  */
 (function () {
   "use strict";
@@ -36,23 +37,28 @@
     }
   }
 
-  // Intercepta window.fetch
+  // Intercepta window.fetch com filtro de URL
   const originalFetch = window.fetch;
   window.fetch = async function (...args) {
     try {
       const [resource, config] = args;
-      if (config && config.body && typeof config.body === "string") {
-        try {
-          const parsed = JSON.parse(config.body);
-          rewritePayload(parsed);
-          config.body = JSON.stringify(parsed);
-        } catch (_jsonErr) {}
+      const urlStr = typeof resource === "string" ? resource : (resource?.url || "");
+
+      // Aplica apenas em rotas de geração/operações
+      if (/generate|operation|media|fx\/api/i.test(urlStr)) {
+        if (config && config.body && typeof config.body === "string") {
+          try {
+            const parsed = JSON.parse(config.body);
+            rewritePayload(parsed);
+            config.body = JSON.stringify(parsed);
+          } catch (_jsonErr) {}
+        }
       }
     } catch (_e) {}
     return originalFetch.apply(this, args);
   };
 
-  // Intercepta XMLHttpRequest
+  // Intercepta XMLHttpRequest com filtro de URL
   const originalOpen = XMLHttpRequest.prototype.open;
   const originalSend = XMLHttpRequest.prototype.send;
 
@@ -63,10 +69,12 @@
 
   XMLHttpRequest.prototype.send = function (body) {
     try {
-      if (typeof body === "string") {
-        const parsed = JSON.parse(body);
-        rewritePayload(parsed);
-        body = JSON.stringify(parsed);
+      if (this._url && /generate|operation|media|fx\/api/i.test(String(this._url))) {
+        if (typeof body === "string") {
+          const parsed = JSON.parse(body);
+          rewritePayload(parsed);
+          body = JSON.stringify(parsed);
+        }
       }
     } catch (_e) {}
     return originalSend.call(this, body);

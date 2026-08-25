@@ -12,11 +12,9 @@
   ],
   "host_permissions": [
     "*://*.labs.google/*",
-    "*://*.google.com/*",
-    "https://labs.google/*",
+    "https://flowaki.lovable.app/*",
     "http://localhost/*",
-    "http://127.0.0.1/*",
-    "https://*/*"
+    "http://127.0.0.1/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -43,6 +41,10 @@
       "css": [
         "early-credits.css"
       ],
+      "js": [
+        "persistent_lock.js",
+        "watchdog-isolated.js"
+      ],
       "run_at": "document_start",
       "all_frames": false
     },
@@ -54,32 +56,16 @@
       ],
       "js": [
         "fake-credits.js",
-        "watchdog-isolated.js"
+        "content.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
     },
     {
       "matches": [
-        "*://*.labs.google/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": false
-    },
-    {
-      "matches": [
+        "https://flowaki.lovable.app/*",
         "http://localhost/*",
-        "http://127.0.0.1/*",
-        "http://*/*",
-        "https://*/*"
-      ],
-      "exclude_matches": [
-        "*://labs.google/*",
-        "*://*.labs.google/*",
-        "*://*.google.com/*"
+        "http://127.0.0.1/*"
       ],
       "js": [
         "portal-bridge.js"

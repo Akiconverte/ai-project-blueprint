@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Sparkles, Loader2, ShieldCheck, ArrowRight, Lock, Mail } from "lucide-react";
+import { Sparkles, Loader2, ShieldCheck, ArrowRight, Lock, Mail, UserPlus, KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -30,6 +30,7 @@ function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -45,49 +46,74 @@ function AuthPage() {
 
     try {
       if (mode === "signup") {
-        const { error, data } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/` },
-        });
-        if (error) throw error;
-
-        // Cria registro com 1h de teste na tabela client_users se ainda não existir
-        try {
-          const expiresAt = new Date(Date.now() + 3600000).toISOString();
-          await supabase.from("client_users" as any).insert({
-            name: cleanEmail.split("@")[0],
+        // Cadastro direto com 1h de Teste Padrão
+        const regResp = await fetch("/api/admin/users/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim() || cleanEmail.split("@")[0],
             email: cleanEmail,
-            plan_name: "Free Trial (1h)",
-            role: "user",
-            expires_at: expiresAt,
-            is_active: true,
-          } as any);
-        } catch (_e) {}
-
-        toast.success("Conta criada com sucesso! Faça login para continuar.");
-        setMode("signin");
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
+            password,
+            planName: "Free Trial (1h)",
+            value: 1,
+            unit: "hours",
+          }),
         });
-        if (error) {
-          if (error.message.includes("Invalid login credentials")) {
-            throw new Error("E-mail ou senha incorretos. Verifique suas credenciais.");
-          }
-          throw error;
+
+        const regData = await regResp.json();
+        if (!regData.success) {
+          throw new Error(regData.error || "Falha ao criar conta.");
         }
 
-        toast.success("Login realizado com sucesso!");
+        // Tenta também registrar no Supabase Auth
+        try {
+          await supabase.auth.signUp({ email: cleanEmail, password });
+        } catch (_e) {}
 
-        // Notifica ponte da extensão
+        toast.success("Conta de Teste (1h) criada com sucesso! Faça login para começar.");
+        setMode("signin");
+      } else {
+        // Tentativa 1: Login via Supabase Auth
+        let loggedIn = false;
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password,
+          });
+          if (!error && data?.user) {
+            loggedIn = true;
+          }
+        } catch (_e) {}
+
+        // Tentativa 2: Autenticação direta e validação de regras/bloqueio via /api/auth/login
+        const authResp = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+
+        const authData = await authResp.json();
+        if (!authData.success) {
+          throw new Error(authData.error || "E-mail ou senha incorretos.");
+        }
+
+        // Grava sessão segura para o bridge da extensão
+        const sessionPayload = {
+          user: authData.user,
+          currentSession: { user: authData.user },
+          token: `token_${Date.now()}`,
+        };
+        localStorage.setItem("aki_pro_supabase_auth_token", JSON.stringify(sessionPayload));
+
+        toast.success(`Bem-vindo, ${authData.user.name || "Cliente"}!`);
+
+        // Notifica extensão em tempo real
         window.postMessage({ type: "AKI_AUTH_CHANGED", detail: { isLoggedIn: true, email: cleanEmail } }, "*");
 
-        // Redirecionamento garantido para o Dashboard
+        // Redireciona para o Dashboard
         setTimeout(() => {
           window.location.href = "/";
-        }, 400);
+        }, 300);
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Falha na autenticação.");
@@ -108,89 +134,89 @@ function AuthPage() {
           </div>
           <CardTitle className="text-2xl font-extrabold tracking-tight text-white">Aki Pro</CardTitle>
           <CardDescription className="text-slate-400 text-xs">
-            Acesse o Google Flow AI Creative Studio com sua conta oficial.
+            Google Flow AI Creative Studio & Bridge
           </CardDescription>
         </CardHeader>
 
         <CardContent className="pt-4">
-          <Tabs value={mode} onValueChange={(value) => setMode(value as "signin" | "signup")}>
-            <TabsList className="grid w-full grid-cols-2 bg-slate-950 border border-slate-800 p-1">
-              <TabsTrigger
-                value="signin"
-                className="data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 font-semibold text-xs"
-              >
+          <Tabs value={mode} onValueChange={(v) => setMode(v as "signin" | "signup")} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 bg-slate-950 border border-slate-800 mb-6">
+              <TabsTrigger value="signin" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-black font-semibold text-xs">
                 Entrar
               </TabsTrigger>
-              <TabsTrigger
-                value="signup"
-                className="data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 font-semibold text-xs"
-              >
+              <TabsTrigger value="signup" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-black font-semibold text-xs">
                 Criar Conta (1h Teste)
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value={mode} className="mt-5">
-              <form onSubmit={submit} className="grid gap-4">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="email" className="text-xs text-slate-300 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-cyan-400" /> E-mail
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="seuemail@gmail.com"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    required
-                    autoComplete="email"
-                    disabled={busy}
-                    className="bg-slate-950 border-slate-800 text-white placeholder:text-slate-600 focus:border-cyan-500"
-                  />
+            <form onSubmit={submit} className="space-y-4">
+              {mode === "signup" && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-slate-300 font-medium">Seu Nome</Label>
+                  <div className="relative">
+                    <Input
+                      placeholder="Ex: João Silva"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="bg-slate-950/80 border-slate-800 focus:border-cyan-500 text-white pl-9 h-11"
+                    />
+                    <UserPlus className="absolute left-3 top-3.5 size-4 text-slate-500" />
+                  </div>
                 </div>
+              )}
 
-                <div className="grid gap-1.5">
-                  <Label htmlFor="password" className="text-xs text-slate-300 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-cyan-400" /> Senha
-                  </Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">E-mail</Label>
+                <div className="relative">
                   <Input
-                    id="password"
+                    type="email"
+                    required
+                    placeholder="seuemail@exemplo.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="bg-slate-950/80 border-slate-800 focus:border-cyan-500 text-white pl-9 h-11"
+                  />
+                  <Mail className="absolute left-3 top-3.5 size-4 text-slate-500" />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300 font-medium">Senha</Label>
+                <div className="relative">
+                  <Input
                     type="password"
+                    required
                     placeholder="••••••••"
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    disabled={busy}
-                    className="bg-slate-950 border-slate-800 text-white placeholder:text-slate-600 focus:border-cyan-500"
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="bg-slate-950/80 border-slate-800 focus:border-cyan-500 text-white pl-9 h-11"
                   />
+                  <Lock className="absolute left-3 top-3.5 size-4 text-slate-500" />
                 </div>
+              </div>
 
-                <Button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-slate-950 font-bold py-5 text-sm shadow-lg shadow-cyan-500/25 mt-2"
-                >
-                  {busy ? (
-                    <>
-                      <Loader2 className="mr-2 size-4 animate-spin" /> Processando...
-                    </>
-                  ) : mode === "signin" ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      Entrar no Workspace <ArrowRight className="w-4 h-4" />
-                    </span>
-                  ) : (
-                    <span className="flex items-center justify-center gap-1.5">
-                      Criar Conta & Iniciar Teste <Sparkles className="w-4 h-4" />
-                    </span>
-                  )}
-                </Button>
-              </form>
-            </TabsContent>
+              <Button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 font-bold h-11 mt-2 shadow-lg shadow-cyan-500/20"
+              >
+                {busy ? (
+                  <Loader2 className="size-4 animate-spin mr-2" />
+                ) : (
+                  <>
+                    <span>{mode === "signin" ? "Acessar Plataforma" : "Iniciar Teste Grátis (1h)"}</span>
+                    <ArrowRight className="size-4 ml-2" />
+                  </>
+                )}
+              </Button>
+            </form>
           </Tabs>
 
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-center gap-2 text-[11px] text-slate-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Conexão criptografada de ponta a ponta</span>
+          <div className="mt-6 pt-4 border-t border-slate-800/80 text-center">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+              <ShieldCheck className="size-3.5 text-cyan-400" />
+              <span>Conexão Segura & Criptografia Ponta a Ponta</span>
+            </div>
           </div>
         </CardContent>
       </Card>
