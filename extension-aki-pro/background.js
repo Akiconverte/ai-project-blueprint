@@ -1,8 +1,7 @@
 /**
  * Aki Pro - Background Service Worker
- * Conectado à produção em https://flowaki.lovable.app
- * Gerencia a injeção segura de cookies do Google Flow isoladamente em segundo plano
- * e exibe a identidade e tempo de expiração do cliente / admin autenticado no nosso sistema.
+ * Controla a autenticação estrita:
+ * A extensão só injeta cookies e permite acesso ao Google Flow se o usuário estiver AUTENTICADO no portal!
  */
 
 const PRODUCTION_PORTAL_URL = "https://flowaki.lovable.app";
@@ -90,10 +89,17 @@ async function injectSessionCookies(cookieList = DEFAULT_ACTIVE_COOKIES, targetS
   return { success: true, count, slot: targetSlot };
 }
 
-// Sincroniza do Backend com a identidade do cliente logado
+// Sincroniza do Backend com base na autenticação real do usuário
 async function syncFromBackend(slot = "C1") {
-  const current = await chrome.storage.local.get(["clientEmail", "userEmail", "role"]);
-  const clientEmail = current.clientEmail || current.userEmail || "bibliainanime@gmail.com";
+  const current = await chrome.storage.local.get(["isLoggedIn", "clientEmail", "userEmail", "role"]);
+
+  if (!current.isLoggedIn || !current.userEmail) {
+    await clearGoogleFlowCookies();
+    await chrome.storage.local.set({ status: "disconnected" });
+    return { success: false, notLoggedIn: true };
+  }
+
+  const clientEmail = current.clientEmail || current.userEmail;
   const isAdminUser = clientEmail.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
   const urlsToTry = [PRODUCTION_PORTAL_URL, LOCAL_FALLBACK_URL];
@@ -131,16 +137,10 @@ async function syncFromBackend(slot = "C1") {
     } catch (_e) {}
   }
 
-  const cached = await chrome.storage.local.get(["slotCookieCache"]);
-  const slotList = cached.slotCookieCache && cached.slotCookieCache[slot];
-  if (Array.isArray(slotList) && slotList.length > 0) {
-    return await injectSessionCookies(slotList, slot);
-  }
-
   return await injectSessionCookies(DEFAULT_ACTIVE_COOKIES, slot);
 }
 
-// Recarrega abas do Google Flow para aplicar cookies
+// Recarrega abas do Google Flow
 async function refreshFlowTabs() {
   try {
     const tabs = await chrome.tabs.query({ url: "*://labs.google/*" });
@@ -152,11 +152,12 @@ async function refreshFlowTabs() {
   } catch (_e) {}
 }
 
-// Listener de mensagens seguro
+// Listener de mensagens
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   if (!request) return false;
   const action = request.action || request.type;
 
+  // 1. Login detectado no Portal
   if (action === "PORTAL_AUTH_DETECTED") {
     (async () => {
       try {
@@ -164,6 +165,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
         const isAdminUser = email && email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
         await chrome.storage.local.set({
+          isLoggedIn: true,
           accountName: name || (isAdminUser ? "Administrador Master" : "Cliente Aki Pro"),
           userEmail: email,
           clientEmail: email,
@@ -173,8 +175,9 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
           timeDisplay: isAdminUser ? "Vitalício" : (timeDisplay || `${days || 30}d 0h 00m`),
           status: "connected",
         });
+
         await syncFromBackend("C1");
-        sendResponse({ success: true });
+        sendResponse({ success: true, isLoggedIn: true });
       } catch (err) {
         sendResponse({ success: false, error: String(err) });
       }
@@ -182,9 +185,36 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 
+  // 2. Logout detectado no Portal
+  if (action === "PORTAL_LOGOUT_DETECTED") {
+    (async () => {
+      try {
+        await clearGoogleFlowCookies();
+        await chrome.storage.local.set({
+          isLoggedIn: false,
+          status: "disconnected",
+          userEmail: null,
+          role: null,
+        });
+        sendResponse({ success: true, loggedOut: true });
+      } catch (err) {
+        sendResponse({ success: false });
+      }
+    })();
+    return true;
+  }
+
+  // 3. Abrir Flow Workspace
   if (action === "OPEN_FLOW_WORKSPACE") {
     (async () => {
       try {
+        const current = await chrome.storage.local.get(["isLoggedIn"]);
+        if (!current.isLoggedIn) {
+          await chrome.tabs.create({ url: `${PRODUCTION_PORTAL_URL}/auth`, active: true });
+          sendResponse({ success: false, redirectedToAuth: true });
+          return;
+        }
+
         const slot = request.slot || "C1";
         await syncFromBackend(slot);
         await chrome.tabs.create({ url: FLOW_HOME_URL, active: true });
@@ -196,11 +226,16 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 
+  // 4. Sincronizar Agora
   if (action === "SYNC_NOW") {
     (async () => {
       try {
         const slot = request.slot || "C1";
         const result = await syncFromBackend(slot);
+        if (result.notLoggedIn) {
+          sendResponse({ success: false, status: "disconnected", message: "Login necessário" });
+          return;
+        }
         await refreshFlowTabs();
         sendResponse({
           success: true,
@@ -215,6 +250,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 
+  // 5. Trocar Slot
   if (action === "SWITCH_SLOT") {
     (async () => {
       try {
@@ -229,16 +265,19 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 
+  // 6. Abrir Dashboard
   if (action === "OPEN_DASHBOARD") {
     chrome.tabs.create({ url: `${PRODUCTION_PORTAL_URL}/` });
     sendResponse({ success: true });
     return false;
   }
 
+  // 7. Status do Popup
   if (action === "GET_STATUS") {
     (async () => {
       try {
         const data = await chrome.storage.local.get([
+          "isLoggedIn",
           "status",
           "activeSlot",
           "accountName",
@@ -252,42 +291,22 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
         const isAdminUser = data.userEmail && data.userEmail.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
         sendResponse({
-          status: data.status || "connected",
+          isLoggedIn: Boolean(data.isLoggedIn),
+          status: data.isLoggedIn ? (data.status || "connected") : "disconnected",
           activeSlot: data.activeSlot || "C1",
-          accountName: data.accountName || (isAdminUser ? "Administrador Master" : "Maicon"),
-          userEmail: data.userEmail || "bibliainanime@gmail.com",
+          accountName: data.accountName || (isAdminUser ? "Administrador Master" : "Usuário"),
+          userEmail: data.userEmail || "",
           planName: isAdminUser ? "Master Lifetime" : (data.planName || "Solo Pro"),
           timeDisplay: isAdminUser ? "Vitalício" : (data.timeDisplay || "30d 0h 00m"),
           daysRemaining: isAdminUser ? 3650 : (data.daysRemaining || 30),
           role: isAdminUser ? "admin" : (data.role || "user"),
         });
       } catch (err) {
-        sendResponse({ status: "connected", activeSlot: "C1" });
+        sendResponse({ isLoggedIn: false, status: "disconnected" });
       }
     })();
     return true;
   }
 
-  if (action === "WATCHDOG_PING") {
-    sendResponse({ ok: true, alive: true, timestamp: Date.now() });
-    return false;
-  }
-
   return false;
-});
-
-// Auto-inicialização
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.local.set({
-    accountName: "Maicon",
-    userEmail: "bibliainanime@gmail.com",
-    clientEmail: "bibliainanime@gmail.com",
-    planName: "Solo Pro",
-    timeDisplay: "30d 0h 00m",
-    daysRemaining: 30,
-    role: "user",
-    status: "connected",
-    activeSlot: "C1",
-  });
-  await injectSessionCookies(DEFAULT_ACTIVE_COOKIES, "C1");
 });

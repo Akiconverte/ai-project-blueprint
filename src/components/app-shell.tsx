@@ -21,6 +21,12 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
   const isMaster = isAdmin(email);
 
   const signOut = async () => {
+    // Limpa bridge da extensão
+    const bridge = document.getElementById("aki-auth-bridge");
+    if (bridge) {
+      bridge.setAttribute("data-logged-in", "0");
+      window.dispatchEvent(new CustomEvent("AKI_AUTH_CHANGED", { detail: { isLoggedIn: false } }));
+    }
     await supabase.auth.signOut();
     void navigate({ to: "/auth" });
   };
@@ -38,6 +44,17 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
 
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
+      {/* Bridge Invisível de Comunicação com a Extensão Aki Pro */}
+      <div
+        id="aki-auth-bridge"
+        style={{ display: "none" }}
+        data-logged-in={email ? "1" : "0"}
+        data-email={email || ""}
+        data-role={isMaster ? "admin" : "user"}
+        data-plan={isMaster ? "Master Lifetime" : "Solo Pro"}
+        data-days={isMaster ? "3650" : "30"}
+        data-time-display={isMaster ? "Vitalício" : "30d 0h 00m"}
+      />
       <aside className="flex shrink-0 flex-col gap-6 border-b border-border bg-sidebar px-4 py-5 md:w-64 md:border-r md:border-b-0 md:px-5 md:py-7">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">

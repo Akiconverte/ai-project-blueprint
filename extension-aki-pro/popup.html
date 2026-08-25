@@ -3,8 +3,62 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FlowDoverz - Google Flow Workspace</title>
+  <title>Aki Pro - Google Flow Workspace</title>
   <link rel="stylesheet" href="popup.css">
+  <style>
+    .logged-out-card {
+      display: none;
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      margin: 12px 0;
+    }
+    .logged-out-title {
+      color: #f87171;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .logged-out-desc {
+      color: #94a3b8;
+      font-size: 11px;
+      line-height: 1.4;
+      margin-bottom: 12px;
+    }
+    .btn-login-portal {
+      width: 100%;
+      background: #06b6d4;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn-login-portal:hover {
+      background: #22d3ee;
+      transform: translateY(-1px);
+    }
+    .admin-badge-tag {
+      background: rgba(168, 85, 247, 0.18);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+      margin-left: 6px;
+    }
+  </style>
 </head>
 <body>
   <div class="popup-wrapper">
@@ -18,84 +72,114 @@
           <span class="brand-version">v1.0.5</span>
         </div>
       </div>
-      <button class="icon-btn-reload" id="btnReload" title="Reload extension">
+      <button class="icon-btn-reload" id="btnReload" title="Recarregar status">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
         </svg>
       </button>
     </header>
 
-    <!-- Connected Status Banner -->
-    <div class="status-card">
-      <div class="status-indicator-dot"></div>
-      <div class="status-info">
-        <div class="status-title" id="statusTitle">Connected</div>
-        <div class="status-sub" id="statusSlot">Connected · C1</div>
+    <!-- Card Bloqueado (Deslogado) -->
+    <div class="logged-out-card" id="loggedOutCard">
+      <div class="logged-out-title">🔒 Autenticação Obrigatória</div>
+      <div class="logged-out-desc">
+        Faça login na plataforma Aki Pro para ativar o seu acesso e sincronizar os cookies do Google Flow.
       </div>
+      <button class="btn-login-portal" id="btnLoginPortal">
+        <span>Fazer Login no Portal</span>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>
+        </svg>
+      </button>
     </div>
 
-    <!-- User Profile Card -->
-    <div class="user-card">
-      <div class="user-avatar-badge" id="userInitials">MA</div>
-      <div class="user-meta">
-        <div class="user-display-name" id="userDisplayName">Maicon</div>
-        <div class="user-email-address" id="userEmailAddress">bibliainanime@gmail.com</div>
-      </div>
-      <button class="btn-copy" id="btnCopyEmail">Copy</button>
-    </div>
-
-    <!-- Stats Row (Plan + Time Left) -->
-    <div class="stats-row">
-      <div class="stat-card">
-        <span class="stat-label">PLAN</span>
-        <span class="stat-value text-cyan" id="planValue">Solo Pro</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">TIME LEFT</span>
-        <span class="stat-value text-white" id="timeLeftValue">30d 0h 00m</span>
-      </div>
-    </div>
-
-    <div class="cyan-divider"></div>
-
-    <!-- Inject Session Section -->
-    <div class="session-section">
-      <div class="session-section-header">
-        <span class="session-label">INJECT SESSION</span>
-        <span class="session-helper">Choose profile for Flow</span>
-      </div>
-
-      <div class="select-wrapper">
-        <select class="session-dropdown" id="sessionSelect">
-          <option value="C1" selected>Session 1</option>
-          <option value="C2">Session 2</option>
-          <option value="C3">Session 3</option>
-          <option value="C4">Session 4</option>
-          <option value="C5">Session 5</option>
-        </select>
-        <div class="dropdown-chevron">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
+    <!-- Conteúdo Autenticado -->
+    <div id="authenticatedSection">
+      <!-- Connected Status Banner -->
+      <div class="status-card">
+        <div class="status-indicator-dot"></div>
+        <div class="status-info">
+          <div class="status-title" id="statusTitle">Connected</div>
+          <div class="status-sub" id="statusSlot">Connected · C1</div>
         </div>
       </div>
 
-      <div class="session-status-legend">
-        <span class="dot-green"></span>
-        <span class="legend-text">Sessions with saved cookies</span>
+      <!-- User Profile Card -->
+      <div class="user-card">
+        <div class="user-avatar-badge" id="userInitials">AP</div>
+        <div class="user-meta">
+          <div class="user-display-name">
+            <span id="userDisplayName">Administrador</span>
+            <span class="admin-badge-tag" id="adminTag" style="display:none;">ADMIN</span>
+          </div>
+          <div class="user-email-address" id="userEmailAddress">admin@flowaki.com</div>
+        </div>
+        <button class="btn-copy" id="btnCopyEmail">Copy</button>
       </div>
-    </div>
 
-    <!-- Action Buttons -->
-    <div class="bottom-actions">
-      <button class="btn-action-dark" id="btnDashboard">Dashboard</button>
-      <button class="btn-action-solid" id="btnSync">Sync now</button>
-    </div>
+      <!-- Stats Row (Plan + Time Left) -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="stat-label">PLANO</span>
+          <span class="stat-value text-cyan" id="planValue">Solo Pro</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">TEMPO RESTANTE</span>
+          <span class="stat-value text-white" id="timeLeftValue">30d 0h 00m</span>
+        </div>
+      </div>
 
-    <!-- Footer -->
-    <footer class="app-footer">
-      <span class="sync-timestamp" id="syncTimestamp">Last sync: 12:46</span>
-    </footer>
+      <div class="cyan-divider"></div>
+
+      <!-- Inject Session Section -->
+      <div class="session-section">
+        <div class="session-section-header">
+          <span class="session-label">INJECT SESSION</span>
+          <span class="session-helper">Choose profile for Flow</span>
+        </div>
+
+        <div class="select-wrapper">
+          <select class="session-dropdown" id="sessionSelect">
+            <option value="C1" selected>Session 1</option>
+            <option value="C2">Session 2</option>
+            <option value="C3">Session 3</option>
+            <option value="C4">Session 4</option>
+            <option value="C5">Session 5</option>
+          </select>
+          <div class="dropdown-chevron">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="action-buttons-group">
+        <button class="btn-action-primary" id="btnDashboard">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button class="btn-action-outline" id="btnSync">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+          </svg>
+          <span>Sync now</span>
+        </button>
+      </div>
+
+      <!-- Footer Info -->
+      <footer class="app-footer">
+        <span class="footer-meta">Connected · Session 1</span>
+        <span class="footer-meta" id="syncTimestamp">Last sync: --:--</span>
+      </footer>
+    </div>
   </div>
 
   <script src="popup.js"></script>
