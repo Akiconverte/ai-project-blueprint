@@ -1,30 +1,34 @@
 /**
- * MAIN world: Força todas as requisições de geração de vídeo do Google Flow para Lower Priority
- * Model Key oficial: "veo_3_1_i2v_lite_low_priority" e "veo_3_1_t2v_lite_low_priority"
+ * MAIN world: Força EXCLUSIVAMENTE as requisições de geração de VÍDEO para Lower Priority
+ * Modelos de IMAGEM permanecem 100% liberados em todas as resoluções e versões!
  */
 (function () {
   "use strict";
 
   if (!/labs\.google/i.test(location.hostname)) return;
 
-  const LP_MODEL_KEY = "veo_3_1_i2v_lite_low_priority";
-  const LP_MODEL_ENUM = "VEO_3_1_I2V_LITE_LOW_PRIORITY";
-  const LP_T2V_KEY = "veo_3_1_t2v_lite_low_priority";
-  const LP_T2V_ENUM = "VEO_3_1_T2V_LITE_LOW_PRIORITY";
+  const LP_VEO_I2V = "veo_3_1_i2v_lite_low_priority";
+  const LP_VEO_T2V = "veo_3_1_t2v_lite_low_priority";
+  const LP_VEO_I2V_ENUM = "VEO_3_1_I2V_LITE_LOW_PRIORITY";
+  const LP_VEO_T2V_ENUM = "VEO_3_1_T2V_LITE_LOW_PRIORITY";
+
+  function isVideoModel(str) {
+    if (!str || typeof str !== "string") return false;
+    // NÃO afeta modelos de imagem
+    if (/image|imagen|photo|picture|flux/i.test(str)) return false;
+    return /veo|omni|video|i2v|t2v/i.test(str);
+  }
 
   function rewritePayload(obj) {
     if (!obj || typeof obj !== "object") return;
 
     for (const key of Object.keys(obj)) {
       const val = obj[key];
-      if (typeof val === "string") {
-        // Se for um modelo de vídeo (Veo ou Omni), troca para Low Priority
-        if (/veo|omni/i.test(val) && !/image|imagen/i.test(val)) {
-          if (/t2v|text/i.test(val)) {
-            obj[key] = (val === val.toUpperCase()) ? LP_T2V_ENUM : LP_T2V_KEY;
-          } else {
-            obj[key] = (val === val.toUpperCase()) ? LP_MODEL_ENUM : LP_MODEL_KEY;
-          }
+      if (typeof val === "string" && isVideoModel(val)) {
+        if (/t2v|text/i.test(val)) {
+          obj[key] = (val === val.toUpperCase()) ? LP_VEO_T2V_ENUM : LP_VEO_T2V;
+        } else {
+          obj[key] = (val === val.toUpperCase()) ? LP_VEO_I2V_ENUM : LP_VEO_I2V;
         }
       } else if (typeof val === "object" && val !== null) {
         rewritePayload(val);

@@ -1,9 +1,9 @@
 /**
  * Aki Pro - Google Flow VEO 3.1 unlimited & Brand Customization
  * - Substitui "0 Créditos do Google Flow" por "VEO 3.1 unlimited"
- * - Oculta completamente o segundo card promocional de "0 Créditos de IA" e "Comprar créditos de IA"
  * - Injeta a logo.png oficial no avatar e cabeçalho
- * - Oculta modelos pagos mantendo SOMENTE o "Veo 3.1 - Lite [Lower Priority]" e auto-seleciona
+ * - Libera TODOS os modelos de Imagem normalmente
+ * - Mantém vídeos focados no Low Priority
  */
 (function () {
   "use strict";
@@ -13,7 +13,6 @@
   const UNLIMITED_TEXT = "VEO 3.1 unlimited";
   const LOGO_URL = chrome.runtime.getURL("logo.png");
 
-  // Preload logo
   try {
     const pre = new Image();
     pre.src = LOGO_URL;
@@ -25,7 +24,6 @@
 
   // 1. Manipulação de Créditos e Limpeza dos Cards do Menu de Perfil
   function patchCreditsAndCards() {
-    // 1.1 Links diretos para créditos (Card 1 - Claquete)
     const creditLinks = document.querySelectorAll('a[href*="flow_ai_credits_page"], a[href*="one.google.com/ai/activity"]');
     creditLinks.forEach((link, idx) => {
       if (!(link instanceof HTMLElement)) return;
@@ -43,7 +41,6 @@
       }
     });
 
-    // 1.2 Oculta o segundo card promocional
     document.querySelectorAll('a[href*="flow_account_menu_upgrade"], a[href*="one.google.com/ai?"]').forEach((btn) => {
       if (!(btn instanceof HTMLElement)) return;
       let card = btn.parentElement;
@@ -59,7 +56,6 @@
       }
     });
 
-    // 1.3 Oculta blocos de "Créditos de IA"
     const candidates = document.querySelectorAll("div, span, p, a");
     candidates.forEach((el) => {
       if (!(el instanceof HTMLElement) || el.children.length > 2) return;
@@ -117,7 +113,7 @@
     });
   }
 
-  // 3. Filtra e garante o modelo Low Priority como padrão
+  // 3. Filtra apenas modelos pagos de VÍDEO (mantém todos os de imagem)
   function patchModelMenu() {
     const menuItems = document.querySelectorAll('[role="menuitem"], [role="option"], [data-radix-collection-item]');
     menuItems.forEach((item) => {
@@ -125,13 +121,21 @@
       const text = normalize(item.textContent || "");
       if (!text) return;
 
-      const isPaidModel =
+      // Se for modelo de IMAGEM (Imagen, ImageFX, etc.), nunca oculta!
+      if (/image|imagen|photo|picture|flux/i.test(text)) {
+        item.style.setProperty("display", "flex", "important");
+        item.removeAttribute("data-aki-hide-model");
+        return;
+      }
+
+      // Modelos pagos de VÍDEO para ocultar
+      const isPaidVideoModel =
         /omni\s*flash/i.test(text) ||
         /veo\s*3\.1\s*-\s*quality/i.test(text) ||
         /veo\s*3\.1\s*-\s*fast/i.test(text) ||
         (/veo\s*3\.1\s*-\s*lite/i.test(text) && !/lower\s*priority|low\s*priority/i.test(text));
 
-      if (isPaidModel) {
+      if (isPaidVideoModel) {
         item.style.setProperty("display", "none", "important");
         item.setAttribute("data-aki-hide-model", "1");
       }
@@ -142,7 +146,6 @@
       }
     });
 
-    // Ajusta o texto do custo de geração para Unlimited
     const modelButtons = document.querySelectorAll("button, [role='button'], span, p, label");
     modelButtons.forEach((btn) => {
       if (!(btn instanceof HTMLElement)) return;

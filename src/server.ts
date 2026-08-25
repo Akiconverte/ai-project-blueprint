@@ -315,14 +315,57 @@ export default {
       // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES
       if (url.pathname === "/api/sync") {
         const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
-        const clientEmail = url.searchParams.get("email") || "bibliainanime@gmail.com";
-        const clientUser = findUserByEmail(clientEmail) || readUsers()[1] || readUsers()[0];
-        const timeInfo = calculateTimeRemaining(clientUser.expiresAt);
+        const clientEmail = (url.searchParams.get("email") || "bibliainanime@gmail.com").toLowerCase().trim();
+        const isAdminUser = clientEmail === "akiconvertemarketing@gmail.com";
 
-        const cookieList = [
+        const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
+        const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
+
+        let dbCookies: any[] = [];
+        try {
+          const sResp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`, {
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+          });
+          const sData = await sResp.json();
+          if (Array.isArray(sData) && sData.length > 0) {
+            const activeSession = sData[0];
+            if (activeSession.session_token) {
+              dbCookies = [
+                {
+                  name: "__Host-next-auth.csrf-token",
+                  value: activeSession.csrf_token || "",
+                  domain: "labs.google",
+                  path: "/",
+                  secure: true,
+                  httpOnly: true,
+                  sameSite: "lax",
+                },
+                {
+                  name: "__Secure-next-auth.callback-url",
+                  value: activeSession.callback_url || "https%3A%2F%2Flabs.google%2Ffx%2Fpt%2Ftools%2Fflow",
+                  domain: "labs.google",
+                  path: "/",
+                  secure: true,
+                  sameSite: "lax",
+                },
+                {
+                  name: "__Secure-next-auth.session-token",
+                  value: activeSession.session_token || "",
+                  domain: "labs.google",
+                  path: "/",
+                  secure: true,
+                  httpOnly: true,
+                  sameSite: "lax",
+                },
+              ];
+            }
+          }
+        } catch (_e) {}
+
+        const fallbackCookies = [
           {
             name: "__Host-next-auth.csrf-token",
-            value: "042fbc631dd5d0876f2393a3aaf5c7f449fb95013959cbea0c1a3c30503775f6%7C3e947e71729df43339623a92424b4e7a3b080f0b735738504fbf92c821970db8",
+            value: "5ab68e081cd7a8e068048026e0df5f2a1bde3ed81d4088c91476a051580ecb41%7C8c809061dc8c3550df1638c15152c0454415740e56f6471baa0cca2464f0143d",
             domain: "labs.google",
             path: "/",
             secure: true,
@@ -339,7 +382,7 @@ export default {
           },
           {
             name: "__Secure-next-auth.session-token",
-            value: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..5mSkBGxG5J9179qd.Wl5EkcNYoOxTEZAX6NuqoMb_CWwUj0DvwVF0bJJ4kSIW7tKlhRooTRmXI_Isj1yLMGwfMnlxnuGCh85ipsX8NSfDJRQ8twRw8TUfClk1b9ZTZoQ12rBCgk5QWGFCgvoMn_8sg9pRyOUS6bJTJRb0csDqEBmI8x_vZBVBskqWYSPpIbVaZmZ9F_lho14zehtCMbNCbh9qdqEuxhfBwvkpaMGD_V1yzftTFHJSoTuPcvGr2YORRKUfSGLeqPkKkRckxfOmTLXYQmduxYYPtH3n4WrlSLE00P0TAwfHGpGBsiMwHzT71hACHikyeWhqgxGqhaFN1yRYDW5s3g-tbXT5sIb4M4ZkFgVDRhOsME1SWylSdQLjyjGt2IBG-2MgT5dKNdWjYyD4TRDkViiD-CQrHO4ZI9Fo0l1G3mBo1rH86e1sD0pPC_KHpxDXvRybJeKS2Dq65S-goeJO-i-6H5xvDHG8eMTVQyKbgcJBGvg7e45qoBa7HDe_OzOwazAUrZgFxFofVgPFh_nKySC1zxe9QtOTgyc1ZUN-b2_1AaPc3O0wUQsFbm1tAqLBSEx4wqvq1SNNWPDXFWG9dhCmAocjJhUGHi4LQhBF5HhFnvsanGMjQp4G5PD9yWPl1XBAXzEcXbVuXzBh4l1BsRX6WPktdV0KDcytZ77NkgaqcHPOcxhLPMlYk-vmZNzFD4IJkqk--7hBYmSKYrX1wE6urCjgusX8RCGY8JmxV4fvt4g9rGAS5vvwzIN7kvJNZ4SbCUcx2vO8CviNWAL9I93n-86ccseRIR5CMwSt7wLV8Hq9bb0WTal9wH_g_8xs2Sbkh1PVWlJ3FUtsPQGzJH9AZpgtO30wKwBUNLrg8PS1HlKvkX5tGppwTy3yZxFbSEh1zV5K4YJHDDmGvfF6ZgdVevTj73nyFeKwNcPSfWr29H8Ol_e0sI-HSSWOgvXWY55m8hTrO2BJmN__8fjH77MF1lJGhJtSPZqHJxlGD378n0tHCkmCQjY.iNY3Gms2ECu-XXhc2P7RVA",
+            value: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..VMFSzhEXajdczfHf.1k_NQU7XVR4l2XkL_2zEMDtBPpw3OizXbraAIBIO50ChAtj6J7Klg4BOeShHZ1Cxue6KroLhnf0JeXv1wEOuXllrGq_pRRQpcb1STqBPtK0wW9qvtT9MpUkkeNz0WWuMk_B27yGPGDvWF5roMCIOEN9xhTUdGJZJRjNnHoRke4wAFIADsufjHWj0ew-OK6OjmuIpUjVrIJmk6XHzpVw7F7QqotF3GddjL-DaxhgenEwk7WJLYHBFoPKvje-rBm0B4wpAojqtvNI_ScZbQDND4rCsat4IW5XhwrBoZ13T7kZZMMoh7N47DTDLpZoTtkkNhK6F05A0ozpZBVw6nsa7apya5yURHXXezJgIpnwp2_WfFFbiT7irwn9xL7Nh2b1HzQO9yZJYvBjASlBsRSiw6ZEfHmDyc4_z9bnTqmQpcTXpK7FRPC8vSgzpzocgkY3w7FfjmasdtfgPXvKu9guN6ZYpGBQJB56AEhw0OGa1pXh74yZ3GCeIVuEWMxUwCj6SsyLu1-KF9oLLmYS7GTuVUbTuNS4dsOvxz5IiITUEUnfAb5TNymJaIZIYiy0cIZPRld-fUZ3b7YSAmGH9qX00vZVu_qmQYMapAfkGb-lwc0l41tJXU9y_otp6pIUmXpXFGCp7HfmF5KV45ELq7oO1g5MAclJUN_M1tngl9D-3XwvKNINKld_S4jAsjEKrh623UJeKrZ8BDAWIw6JGAT1tJI_IpHu7Yi_d_9rVoe71_NrgPwoVXOITNoz1n3TZ7Go-Ccp_J7-y8ibl-Futp4v8672y9iFyaaMWWQRXnB0aOk_JOOlPMGurQzgjQFUmOwLn1kWAX4ccz0EBZJZmn_BB3Og84iLaUJCnGCbqMxv-oxSwyLV4irAdwrOicQgNRTHh0fnkSSZgeqtSRPgm3L_4lB_fxRn2F41FrpsOW-0QG1C38IO2B0uKRd909J3M-xvo7g-5YbgmM4s70O1CQLHg5Yj-YDmfDde7Cww0Iub6QIZ9.wgo8_N9iKXc2GmWdAfrqdA",
             domain: "labs.google",
             path: "/",
             secure: true,
@@ -347,6 +390,44 @@ export default {
             sameSite: "lax",
           },
         ];
+
+        const finalCookies = dbCookies.length > 0 ? dbCookies : fallbackCookies;
+
+        // Consulta tempo do cliente no Supabase
+        let clientName = isAdminUser ? "Administrador Master" : "Cliente";
+        let planName = isAdminUser ? "Master Lifetime" : "Solo Pro";
+        let timeDisplay = isAdminUser ? "Vitalício" : "1h 00m";
+        let isExpired = false;
+        let daysRemaining = isAdminUser ? 3650 : 1;
+
+        if (!isAdminUser) {
+          try {
+            const uResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=*`, {
+              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+            });
+            const uData = await uResp.json();
+            if (Array.isArray(uData) && uData.length > 0) {
+              const u = uData[0];
+              clientName = u.name || clientName;
+              planName = u.plan_name || planName;
+              if (u.expires_at) {
+                const diffMs = new Date(u.expires_at).getTime() - Date.now();
+                if (diffMs <= 0) {
+                  isExpired = true;
+                  timeDisplay = "Expirado";
+                  daysRemaining = 0;
+                } else {
+                  const totalHours = Math.floor(diffMs / 3600000);
+                  const d = Math.floor(totalHours / 24);
+                  const h = totalHours % 24;
+                  const m = Math.floor((diffMs % 3600000) / 60000);
+                  daysRemaining = d;
+                  timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
+                }
+              }
+            }
+          } catch (_e) {}
+        }
 
         const availableSlots = [
           { key: "C1", name: "Conta 01 (Ultra)", has_cookies: true, health: "live" },
@@ -360,23 +441,21 @@ export default {
             success: true,
             active_slot: slot,
             available_slots: availableSlots,
-            cookie_hash: `hash_${slot}_1790260751`,
+            cookie_hash: `hash_${slot}_${Date.now()}`,
             slot_cookies: {
-              C1: cookieList,
-              C2: cookieList,
-              C3: cookieList,
-              C4: cookieList,
+              C1: finalCookies,
+              C2: finalCookies,
+              C3: finalCookies,
+              C4: finalCookies,
             },
-            // Identidade do CLIENTE AUTENTICADO (não a do Google)
             user: {
-              email: clientUser.email,
-              name: clientUser.name,
-              plan_name: clientUser.planName,
-              user_type: clientUser.role === "admin" ? "admin" : "paid",
-              expiry_at: clientUser.expiresAt,
-              days_remaining: timeInfo.days,
-              time_display: timeInfo.timeDisplay,
-              is_expired: timeInfo.isExpired,
+              email: clientEmail,
+              name: clientName,
+              plan_name: planName,
+              role: isAdminUser ? "admin" : "user",
+              days_remaining: daysRemaining,
+              time_display: timeDisplay,
+              is_expired: isExpired,
             },
             branding: {
               site_name: "Aki Pro",
@@ -384,7 +463,7 @@ export default {
               accent_color: "#34d399",
               logo_url: null,
             },
-            cookies: cookieList,
+            cookies: finalCookies,
             latest_extension_version: "1.0.5",
           }),
           {
