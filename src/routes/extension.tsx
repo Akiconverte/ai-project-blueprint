@@ -20,10 +20,17 @@ export const Route = createFileRoute("/extension")({
   component: () => <AuthGate>{(email) => <ExtensionPage email={email} />}</AuthGate>,
 });
 
+import { useEffect } from "react";
+
 function ExtensionPage({ email }: { email: string | undefined }) {
   const listFn = useServerFn(listSessions);
   const [isSyncing, setIsSyncing] = useState(false);
   const [slot, setSlot] = useState("C1");
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const sessionsQuery = useQuery<SessionSummary[]>({
     queryKey: ["sessions"],
@@ -45,6 +52,10 @@ function ExtensionPage({ email }: { email: string | undefined }) {
       toast.error("Erro ao enviar comando para a extensão.");
     }
   };
+
+  if (!isMounted) {
+    return null; // Prevents hydration mismatch by deferring render to the client
+  }
 
   return (
     <AppShell
