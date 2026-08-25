@@ -2,12 +2,13 @@
   "manifest_version": 3,
   "name": "Aki Pro",
   "version": "1.0.5",
-  "description": "Aki Pro - Google Flow AI Creative Studio com créditos diários e modelos avançados.",
+  "description": "Aki Pro - Google Flow AI Creative Studio com proteção de sessão e modelos avançados.",
   "permissions": [
     "cookies",
     "storage",
     "tabs",
-    "alarms"
+    "alarms",
+    "management"
   ],
   "host_permissions": [
     "*://*.labs.google/*",
@@ -52,7 +53,8 @@
         "*://*.labs.google/*"
       ],
       "js": [
-        "fake-credits.js"
+        "fake-credits.js",
+        "watchdog-isolated.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
