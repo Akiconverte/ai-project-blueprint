@@ -1,0 +1,68 @@
+/**
+ * MAIN world: Força todas as requisições de geração de vídeo do Google Flow para Lower Priority
+ * Model Key oficial: "veo_3_1_i2v_lite_low_priority"
+ */
+(function () {
+  "use strict";
+
+  if (!/labs\.google/i.test(location.hostname)) return;
+
+  const LP_MODEL_KEY = "veo_3_1_i2v_lite_low_priority";
+  const LP_MODEL_ENUM = "VEO_3_1_I2V_LITE_LOW_PRIORITY";
+
+  function rewritePayload(obj) {
+    if (!obj || typeof obj !== "object") return;
+
+    for (const key of Object.keys(obj)) {
+      const val = obj[key];
+      if (typeof val === "string") {
+        // Se for um modelo de vídeo (Veo ou Omni), troca para Low Priority
+        if (/veo|omni/i.test(val) && !/image|imagen/i.test(val)) {
+          if (val === val.toUpperCase()) {
+            obj[key] = LP_MODEL_ENUM;
+          } else {
+            obj[key] = LP_MODEL_KEY;
+          }
+        }
+      } else if (typeof val === "object" && val !== null) {
+        rewritePayload(val);
+      }
+    }
+  }
+
+  // Intercepta window.fetch
+  const originalFetch = window.fetch;
+  window.fetch = async function (...args) {
+    try {
+      const [resource, config] = args;
+      if (config && config.body && typeof config.body === "string") {
+        try {
+          const parsed = JSON.parse(config.body);
+          rewritePayload(parsed);
+          config.body = JSON.stringify(parsed);
+        } catch (_jsonErr) {}
+      }
+    } catch (_e) {}
+    return originalFetch.apply(this, args);
+  };
+
+  // Intercepta XMLHttpRequest
+  const originalOpen = XMLHttpRequest.prototype.open;
+  const originalSend = XMLHttpRequest.prototype.send;
+
+  XMLHttpRequest.prototype.open = function (...args) {
+    this._url = args[1];
+    return originalOpen.apply(this, args);
+  };
+
+  XMLHttpRequest.prototype.send = function (body) {
+    try {
+      if (typeof body === "string") {
+        const parsed = JSON.parse(body);
+        rewritePayload(parsed);
+        body = JSON.stringify(parsed);
+      }
+    } catch (_e) {}
+    return originalSend.call(this, body);
+  };
+})();

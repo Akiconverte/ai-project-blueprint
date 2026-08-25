@@ -1,0 +1,36 @@
+/* Aki Pro - Early CSS Injection */
+
+/* 1. Estilização do link de créditos VEO 3.1 unlimited */
+a[href*="flow_ai_credits_page"],
+a[href*="one.google.com/ai/activity"] {
+  color: #00f2fe !important;
+  font-weight: 700 !important;
+  text-decoration: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* 2. Oculta o segundo card promocional de compra de créditos (Google One) */
+a[href*="flow_account_menu_upgrade"],
+a[href*="one.google.com/ai?"] {
+  display: none !important;
+}
+
+/* 3. Oculta os modelos pagos no menu popup do Google Flow */
+[data-aki-hide-model="1"] {
+  display: none !important;
+}
+
+/* 4. Avatar com a Logo da Extensão Aki Pro */
+[data-aki-logo-avatar="1"] {
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  border-radius: 50% !important;
+}
+
+[data-aki-logo-avatar="1"] > * {
+  opacity: 0 !important;
+}

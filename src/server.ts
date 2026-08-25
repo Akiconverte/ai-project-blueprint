@@ -2,6 +2,14 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import {
+  findUserByEmail,
+  readUsers,
+  calculateTimeRemaining,
+  createUser,
+  updateUser,
+  deleteUser,
+} from "./lib/users-db";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -112,15 +120,24 @@ export default {
       }
 
       // 4. ENDPOINT ME / AUTH
-      if (url.pathname === "/me") {
+      if (url.pathname === "/me" || url.pathname === "/api/me") {
+        const email = url.searchParams.get("email") || "bibliainanime@gmail.com";
+        const user = findUserByEmail(email) || readUsers()[1] || readUsers()[0];
+        const time = calculateTimeRemaining(user.expiresAt);
+
         return new Response(
           JSON.stringify({
-            email: "thuyduyquan646@gmail.com",
-            name: "Duy Hung",
-            plan_name: "Solo",
-            user_type: "paid",
-            days_remaining: 30,
-            status: "active",
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            plan_name: user.planName,
+            user_type: user.role === "admin" ? "admin" : "paid",
+            role: user.role,
+            days_remaining: time.days,
+            time_display: time.timeDisplay,
+            expires_at: user.expiresAt,
+            is_expired: time.isExpired,
+            status: user.isActive ? "active" : "inactive",
           }),
           {
             status: 200,
@@ -132,9 +149,80 @@ export default {
         );
       }
 
+      // 4.1. ENDPOINTS DE ADMINISTRAÇÃO DE USUÁRIOS
+      if (url.pathname === "/api/admin/users") {
+        // GET: Listar todos os usuários com cálculo de tempo
+        if (request.method === "GET") {
+          const users = readUsers().map((u) => {
+            const time = calculateTimeRemaining(u.expiresAt);
+            return {
+              ...u,
+              daysRemaining: time.days,
+              timeDisplay: time.timeDisplay,
+              isExpired: time.isExpired,
+            };
+          });
+
+          return new Response(JSON.stringify({ success: true, users }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+
+        // POST: Criar novo usuário
+        if (request.method === "POST") {
+          try {
+            const body = await request.json();
+            const newUser = createUser({
+              name: body.name || "Novo Usuário",
+              email: body.email,
+              password: body.password || "123456",
+              planName: body.planName || "Solo Pro",
+              days: Number(body.days) || 30,
+            });
+
+            return new Response(JSON.stringify({ success: true, user: newUser }), {
+              status: 201,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: String(err) }), {
+              status: 400,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            });
+          }
+        }
+      }
+
+      // 4.2. EDITAR / EXCLUIR USUÁRIO
+      if (url.pathname.startsWith("/api/admin/users/")) {
+        const id = url.pathname.replace("/api/admin/users/", "");
+
+        if (request.method === "PUT") {
+          const body = await request.json();
+          const updated = updateUser(id, body);
+          return new Response(JSON.stringify({ success: !!updated, user: updated }), {
+            status: updated ? 200 : 404,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+
+        if (request.method === "DELETE") {
+          const ok = deleteUser(id);
+          return new Response(JSON.stringify({ success: ok }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+      }
+
       // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES
       if (url.pathname === "/api/sync") {
         const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
+        const clientEmail = url.searchParams.get("email") || "bibliainanime@gmail.com";
+        const clientUser = findUserByEmail(clientEmail) || readUsers()[1] || readUsers()[0];
+        const timeInfo = calculateTimeRemaining(clientUser.expiresAt);
+
         const cookieList = [
           {
             name: "__Host-next-auth.csrf-token",
@@ -183,23 +271,25 @@ export default {
               C3: cookieList,
               C4: cookieList,
             },
+            // Identidade do CLIENTE AUTENTICADO (não a do Google)
             user: {
-              email: "thuyduyquan646@gmail.com",
-              name: "Duy Hung",
-              plan_name: "Solo",
-              user_type: "paid",
-              expiry_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-              days_remaining: 30,
-              time_display: "30 days left",
+              email: clientUser.email,
+              name: clientUser.name,
+              plan_name: clientUser.planName,
+              user_type: clientUser.role === "admin" ? "admin" : "paid",
+              expiry_at: clientUser.expiresAt,
+              days_remaining: timeInfo.days,
+              time_display: timeInfo.timeDisplay,
+              is_expired: timeInfo.isExpired,
             },
             branding: {
-              site_name: "FlowAki",
+              site_name: "Aki Pro",
               primary_color: "#22d3ee",
               accent_color: "#34d399",
               logo_url: null,
             },
             cookies: cookieList,
-            latest_extension_version: "1.0.3",
+            latest_extension_version: "1.0.5",
           }),
           {
             status: 200,

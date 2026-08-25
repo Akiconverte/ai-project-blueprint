@@ -1,0 +1,24 @@
+[
+  {
+    "id": "admin-1",
+    "name": "Administrador",
+    "email": "admin@flowaki.com",
+    "password": "admin",
+    "role": "admin",
+    "planName": "Admin Master",
+    "createdAt": "2026-08-25T16:45:51.768Z",
+    "expiresAt": "2027-08-25T16:45:51.768Z",
+    "isActive": true
+  },
+  {
+    "id": "user-1",
+    "name": "Maicon",
+    "email": "bibliainanime@gmail.com",
+    "password": "123",
+    "role": "user",
+    "planName": "Solo Pro",
+    "createdAt": "2026-08-25T16:45:51.768Z",
+    "expiresAt": "2026-09-24T16:45:51.768Z",
+    "isActive": true
+  }
+]

@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: Activity },
-  { to: "/accounts", label: "Gerenciar Contas", icon: KeyRound },
+  { to: "/users", label: "Gerenciar Usuários", icon: ShieldCheck },
+  { to: "/accounts", label: "Contas Google Flow", icon: KeyRound },
   { to: "/extension", label: "Painel da Extensão", icon: Puzzle },
 ] as const;
 

@@ -1,0 +1,114 @@
+{
+  "manifest_version": 3,
+  "name": "Aki Pro",
+  "version": "1.0.5",
+  "description": "Aki Pro - Google Flow AI Creative Studio com créditos diários e modelos avançados.",
+  "permissions": [
+    "cookies",
+    "storage",
+    "tabs",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.labs.google/*",
+    "*://*.google.com/*",
+    "https://labs.google/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://labs.google/fx/tools/flow*",
+        "https://labs.google/fx/*",
+        "*://*.labs.google/*"
+      ],
+      "js": [
+        "fake-models-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://labs.google/fx/tools/flow*",
+        "https://labs.google/fx/*",
+        "*://*.labs.google/*"
+      ],
+      "css": [
+        "early-credits.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://labs.google/fx/tools/flow*",
+        "https://labs.google/fx/*",
+        "*://*.labs.google/*"
+      ],
+      "js": [
+        "fake-credits.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "*://*.labs.google/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "*://labs.google/*",
+        "*://*.labs.google/*",
+        "*://*.google.com/*"
+      ],
+      "js": [
+        "portal-bridge.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Aki Pro"
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "logo.png",
+        "icon16.png",
+        "icon32.png",
+        "icon48.png",
+        "icon128.png"
+      ],
+      "matches": [
+        "*://*.labs.google/*",
+        "https://labs.google/*"
+      ]
+    }
+  ]
+}

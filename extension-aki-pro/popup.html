@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowDoverz - Google Flow Workspace</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-wrapper">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand-group">
+        <img src="logo.png" class="brand-icon-img" alt="Aki Pro Logo" width="28" height="28">
+        <div class="brand-titles">
+          <h1 class="brand-name">Aki Pro</h1>
+          <span class="brand-sub">GOOGLE FLOW WORKSPACE</span>
+          <span class="brand-version">v1.0.5</span>
+        </div>
+      </div>
+      <button class="icon-btn-reload" id="btnReload" title="Reload extension">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Connected Status Banner -->
+    <div class="status-card">
+      <div class="status-indicator-dot"></div>
+      <div class="status-info">
+        <div class="status-title" id="statusTitle">Connected</div>
+        <div class="status-sub" id="statusSlot">Connected · C1</div>
+      </div>
+    </div>
+
+    <!-- User Profile Card -->
+    <div class="user-card">
+      <div class="user-avatar-badge" id="userInitials">MA</div>
+      <div class="user-meta">
+        <div class="user-display-name" id="userDisplayName">Maicon</div>
+        <div class="user-email-address" id="userEmailAddress">bibliainanime@gmail.com</div>
+      </div>
+      <button class="btn-copy" id="btnCopyEmail">Copy</button>
+    </div>
+
+    <!-- Stats Row (Plan + Time Left) -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <span class="stat-label">PLAN</span>
+        <span class="stat-value text-cyan" id="planValue">Solo Pro</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">TIME LEFT</span>
+        <span class="stat-value text-white" id="timeLeftValue">30d 0h 00m</span>
+      </div>
+    </div>
+
+    <div class="cyan-divider"></div>
+
+    <!-- Inject Session Section -->
+    <div class="session-section">
+      <div class="session-section-header">
+        <span class="session-label">INJECT SESSION</span>
+        <span class="session-helper">Choose profile for Flow</span>
+      </div>
+
+      <div class="select-wrapper">
+        <select class="session-dropdown" id="sessionSelect">
+          <option value="C1" selected>Session 1</option>
+          <option value="C2">Session 2</option>
+          <option value="C3">Session 3</option>
+          <option value="C4">Session 4</option>
+          <option value="C5">Session 5</option>
+        </select>
+        <div class="dropdown-chevron">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+      </div>
+
+      <div class="session-status-legend">
+        <span class="dot-green"></span>
+        <span class="legend-text">Sessions with saved cookies</span>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="bottom-actions">
+      <button class="btn-action-dark" id="btnDashboard">Dashboard</button>
+      <button class="btn-action-solid" id="btnSync">Sync now</button>
+    </div>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <span class="sync-timestamp" id="syncTimestamp">Last sync: 12:46</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
