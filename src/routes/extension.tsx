@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { Button } from "@/components/ui/button";
-import { listSessions } from "@/lib/automation.functions";
+import { listSessions, getSyncPayload } from "@/lib/automation.functions";
 import type { SessionSummary } from "@/lib/automation-types";
 
 export const Route = createFileRoute("/extension")({
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/extension")({
 
 function ExtensionPage({ email }: { email: string | undefined }) {
   const listFn = useServerFn(listSessions);
+  const getPayloadFn = useServerFn(getSyncPayload);
   const [isSyncing, setIsSyncing] = useState(false);
   const [slot, setSlot] = useState("C1");
   const [isMounted, setIsMounted] = useState(false);
@@ -36,14 +37,42 @@ function ExtensionPage({ email }: { email: string | undefined }) {
 
   const sessions = sessionsQuery.data ?? [];
 
-  const handleSync = () => {
+  // Auto-sync credentials with extension when page opens
+  useEffect(() => {
+    if (!isMounted) return;
+    getPayloadFn()
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          window.postMessage(
+            {
+              type: "FLOWAKI_INJECT_COOKIES",
+              slot,
+              sessions: rows,
+            },
+            "*"
+          );
+        }
+      })
+      .catch(() => {});
+  }, [isMounted, slot]);
+
+  const handleSync = async () => {
     setIsSyncing(true);
     try {
-      window.postMessage({ action: "TRIGGER_SYNC", slot }, "*");
+      const rows = await getPayloadFn().catch(() => []);
+      window.postMessage(
+        {
+          type: "FLOWAKI_INJECT_COOKIES",
+          action: "TRIGGER_SYNC",
+          slot,
+          sessions: rows,
+        },
+        "*"
+      );
       setTimeout(() => {
         setIsSyncing(false);
-        toast.success("Sincronização enviada para a extensão.");
-      }, 1000);
+        toast.success("Sincronização realizada com a extensão.");
+      }, 800);
     } catch {
       setIsSyncing(false);
       toast.error("Erro ao enviar comando para a extensão.");

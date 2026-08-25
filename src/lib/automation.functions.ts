@@ -183,3 +183,16 @@ export const runValidation = createServerFn({ method: "POST" })
 
     return { checked: rows?.length ?? 0, active };
   });
+
+export const getSyncPayload = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("automation_sessions")
+      .select("id, account_name, csrf_token, callback_url, session_token")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
