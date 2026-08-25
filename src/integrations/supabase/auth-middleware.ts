@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 
 const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
-const SUPABASE_KEY = "sb_publishable_WLLUZSYl3u71nzzj5T8B5Q_QddVulwQ";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InplcWxhcW5hcnN1aXlhcmNoa2V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyMTUzMDAsImV4cCI6MjEwMjc5MTMwMH0.pUnLaiFymexABSsIwIYhdyDNNw80VvcWPjxa6UHVa2w";
 const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
 const MASTER_USER_ID = "7b2c892a-995b-4b05-8641-a76f8428b3e7";
 
