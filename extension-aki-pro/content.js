@@ -1,3 +1,6 @@
+(function () {
+  "use strict";
+
   // ==========================================
   // CAMADA DE SEGURANÇA ANTI-LEAK & ANTI-COOKIE-SCRAPER
   // ==========================================
