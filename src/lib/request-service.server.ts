@@ -47,13 +47,14 @@ function buildHeaders(credentials: SessionCredentials): HeadersInit {
   const headers: Record<string, string> = {
     accept: "application/json, text/plain, */*",
     cookie: buildCookieHeader(credentials),
+    "user-agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    origin: "https://labs.google",
+    referer: "https://labs.google/fx/tools/flow",
   };
 
-  // Many next-auth backed APIs reject state-changing calls without the double
-  // submit token, so mirror the cookie value into the header when present.
   const csrf = credentials.csrfToken.trim();
   if (csrf) {
-    // The cookie value is `<token>|<hash>`; only the token half goes in the header.
     headers["x-csrf-token"] = csrf.split("|")[0] ?? csrf;
   }
 
