@@ -79,15 +79,53 @@ function Dashboard({ email }: { email: string | undefined }) {
   return (
     <AppShell
       title="Dashboard"
-      subtitle="Dispare fluxos autenticados sem sair do backend."
+      subtitle="Gerencie suas contas e lance o Google Flow Workspace com cookies sincronizados."
       {...(email !== undefined ? { email } : {})}
       actions={
-        <Button onClick={() => validateAll.mutate()} disabled={validateAll.isPending}>
-          <PlayCircle className="size-4" aria-hidden />
-          Validar todas
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            asChild
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition-all"
+          >
+            <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noreferrer">
+              <PlayCircle className="mr-2 size-4" aria-hidden />
+              Abrir Flow Workspace
+            </a>
+          </Button>
+          <Button variant="outline" onClick={() => validateAll.mutate()} disabled={validateAll.isPending}>
+            Validar todas
+          </Button>
+        </div>
       }
     >
+      {/* Hero Card: Open Flow Workspace */}
+      <Card className="mb-6 border-emerald-500/20 bg-gradient-to-r from-emerald-950/30 via-card/80 to-card border">
+        <CardContent className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Extensão FlowAki Pronta
+            </div>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              Google Flow AI Workspace
+            </h2>
+            <p className="text-sm text-muted-foreground max-w-xl">
+              Clique para abrir o Google Flow. A extensão interceptará a navegação, aplicará os cookies da sessão ativa e exibirá o painel orquestrado com créditos e slots de conta.
+            </p>
+          </div>
+          <Button
+            asChild
+            size="lg"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md shadow-emerald-950/50"
+          >
+            <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noreferrer">
+              <PlayCircle className="mr-2 size-5" />
+              Open Flow Workspace
+            </a>
+          </Button>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard label="Contas cadastradas" value={sessions.length} hint="Limite de 5" />
         <StatCard label="Ativas" value={activeCount} hint="Última validação" tone="primary" />
