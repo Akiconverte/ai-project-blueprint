@@ -1,0 +1,193 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { AppShell } from "@/components/app-shell";
+import { AuthGate } from "@/components/auth-gate";
+import { SessionCard } from "@/components/session-card";
+import { SessionDialog } from "@/components/session-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import type { SessionSummary, SessionUpsertInput } from "@/lib/automation-types";
+import {
+  deleteSession,
+  listSessions,
+  runValidation,
+  upsertSession,
+} from "@/lib/automation.functions";
+
+export const Route = createFileRoute("/accounts")({
+  head: () => ({
+    meta: [
+      { title: "Gerenciar Contas — Cookie Vault" },
+      {
+        name: "description",
+        content: "Cadastre até 5 sessões e cole cookies do DevTools sem expô-los ao navegador.",
+      },
+      { property: "og:title", content: "Gerenciar Contas — Cookie Vault" },
+      {
+        property: "og:description",
+        content: "Cofre local de cookies de sessão para automação autenticada.",
+      },
+    ],
+  }),
+  component: () => <AuthGate>{(email) => <AccountsPage email={email} />}</AuthGate>,
+});
+
+function AccountsPage({ email }: { email: string | undefined }) {
+  const queryClient = useQueryClient();
+  const listFn = useServerFn(listSessions);
+  const upsertFn = useServerFn(upsertSession);
+  const deleteFn = useServerFn(deleteSession);
+  const validateFn = useServerFn(runValidation);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<SessionSummary | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<SessionSummary | null>(null);
+  const [validatingId, setValidatingId] = useState<string | null>(null);
+
+  const sessionsQuery = useQuery<SessionSummary[]>({
+    queryKey: ["sessions"],
+    queryFn: () => listFn(),
+  });
+
+  const upsertMutation = useMutation({
+    mutationFn: (input: SessionUpsertInput) => upsertFn({ data: input }),
+    onSuccess: () => {
+      toast.success(editing ? "Cookies atualizados." : "Conta criada.");
+      setDialogOpen(false);
+      setEditing(null);
+      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Falha ao salvar a conta."),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    onSuccess: () => {
+      toast.success("Conta removida.");
+      setConfirmDelete(null);
+      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
+  });
+
+  const validateMutation = useMutation({
+    mutationFn: (id: string) => validateFn({ data: { sessionId: id } }),
+    onMutate: (id) => setValidatingId(id),
+    onSettled: () => setValidatingId(null),
+    onSuccess: (result) => {
+      toast[result.active > 0 ? "success" : "error"](
+        result.active > 0 ? "Sessão ativa." : "Sessão não respondeu — verifique os cookies.",
+      );
+      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      void queryClient.invalidateQueries({ queryKey: ["logs"] });
+    },
+  });
+
+  const openCreate = () => {
+    setEditing(null);
+    setDialogOpen(true);
+  };
+
+  const openEdit = (session: SessionSummary) => {
+    setEditing(session);
+    setDialogOpen(true);
+  };
+
+  const sessions = sessionsQuery.data ?? [];
+  const atLimit = sessions.length >= 5;
+
+  return (
+    <AppShell
+      title="Gerenciar Contas"
+      subtitle="Até 5 sessões. Cookies vivem apenas no backend."
+      {...(email !== undefined ? { email } : {})}
+      actions={
+        <Button onClick={openCreate} disabled={atLimit}>
+          <Plus className="size-4" aria-hidden />
+          Nova conta
+        </Button>
+      }
+    >
+      {atLimit ? (
+        <div className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          Limite de 5 contas atingido. Remova uma para adicionar outra.
+        </div>
+      ) : null}
+
+      {sessions.length === 0 ? (
+        <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 text-center">
+          <p className="text-sm text-muted-foreground">
+            Nenhuma conta cadastrada ainda. Crie a primeira para começar.
+          </p>
+          <Button onClick={openCreate} size="sm">
+            <Plus className="size-4" aria-hidden />
+            Adicionar conta
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {sessions.map((session) => (
+            <SessionCard
+              key={session.id}
+              session={session}
+              validating={validatingId === session.id}
+              onEdit={openEdit}
+              onValidate={(target) => validateMutation.mutate(target.id)}
+              onDelete={setConfirmDelete}
+            />
+          ))}
+        </div>
+      )}
+
+      <SessionDialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) setEditing(null);
+        }}
+        session={editing}
+        saving={upsertMutation.isPending}
+        onSubmit={(input) => upsertMutation.mutate(input)}
+      />
+
+      <AlertDialog
+        open={confirmDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover {confirmDelete?.accountName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Os cookies armazenados serão apagados do banco. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </AppShell>
+  );
+}
