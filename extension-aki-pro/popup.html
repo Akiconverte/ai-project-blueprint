@@ -48,6 +48,67 @@
       background: linear-gradient(135deg, #22d3ee, #06b6d4);
       transform: translateY(-1px);
     }
+
+    /* Card de Bloqueio por Segurança */
+    .security-blocked-card {
+      display: none;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 8px;
+      padding: 14px;
+      margin: 4px 0;
+    }
+    .security-blocked-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: #f87171;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .security-threat-box {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .security-threat-name {
+      color: #f87171;
+      font-weight: 800;
+      word-break: break-all;
+    }
+    .security-steps-list {
+      font-size: 10px;
+      color: #94a3b8;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      padding-left: 16px;
+    }
+    .btn-security-verify {
+      width: 100%;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35);
+    }
+    .btn-security-verify:hover {
+      background: linear-gradient(135deg, #f87171, #ef4444);
+      transform: translateY(-1px);
+    }
   </style>
 </head>
 <body>
@@ -68,6 +129,33 @@
         </svg>
       </button>
     </header>
+
+    <!-- Card de Ameaça de Segurança / Extensão Conflitante -->
+    <div class="security-blocked-card" id="securityBlockedCard">
+      <div class="security-blocked-header">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span>Bloqueio de Segurança</span>
+      </div>
+      <div class="security-threat-box">
+        Extensão conflitante detectada:<br>
+        <span class="security-threat-name" id="threatExtensionName">Cookie-Editor / Extrator</span>
+      </div>
+      <ol class="security-steps-list">
+        <li>Abra <strong style="color:#06b6d4;">chrome://extensions</strong> no navegador.</li>
+        <li>Desative ou remova a extensão listada acima.</li>
+        <li>Clique no botão abaixo para verificar e desbloquear.</li>
+      </ol>
+      <button class="btn-security-verify" id="btnSecurityVerify">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <span>Verificar & Desbloquear</span>
+      </button>
+    </div>
 
     <!-- Card Deslogado -->
     <div class="logged-out-card" id="loggedOutCard">

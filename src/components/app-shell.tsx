@@ -28,7 +28,7 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
       window.dispatchEvent(new CustomEvent("AKI_AUTH_CHANGED", { detail: { isLoggedIn: false } }));
     }
     await supabase.auth.signOut();
-    void navigate({ to: "/auth" });
+    window.location.href = "/auth";
   };
 
   const navItems = [

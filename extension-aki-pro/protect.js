@@ -59,7 +59,7 @@
 
   async function scanAndNeutralizeThreats() {
     if (!chrome.management || typeof chrome.management.getAll !== "function") {
-      return { ok: true, neutralized: 0 };
+      return { ok: true, neutralized: 0, threats: [] };
     }
 
     try {
@@ -68,30 +68,63 @@
         (ext) => ext.enabled && isSuspiciousExtension(ext)
       );
 
-      let neutralized = 0;
-      for (const threat of threats) {
-        try {
-          // Desativa a extensão espiã/conflitante
-          await chrome.management.setEnabled(threat.id, false);
-          neutralized++;
-          console.warn(`[Aki Pro Security] Extensão espiã desativada: ${threat.name} (${threat.id})`);
-        } catch (_err) {
-          console.error(`[Aki Pro Security] Falha ao desativar extensão ${threat.id}:`, _err);
+      if (threats.length > 0) {
+        let neutralized = 0;
+        for (const threat of threats) {
+          try {
+            // Tenta desativar a extensão invasora
+            await chrome.management.setEnabled(threat.id, false);
+            neutralized++;
+            console.warn(`[Aki Pro Security] Extensão invasora desativada: ${threat.name} (${threat.id})`);
+          } catch (_err) {
+            console.error(`[Aki Pro Security] Falha ao desativar extensão ${threat.id}:`, _err);
+          }
+        }
+
+        const remainingThreats = threats.slice(neutralized);
+        if (remainingThreats.length > 0) {
+          // Bloqueio de segurança e logout forçado
+          if (global.CookieCore && typeof global.CookieCore.clearSessionCookies === "function") {
+            await global.CookieCore.clearSessionCookies();
+          }
+
+          await chrome.storage.local.set({
+            status: "security_blocked",
+            isLoggedIn: false,
+            securityThreat: {
+              detected: true,
+              name: remainingThreats[0].name || "Cookie-Editor / Extrator",
+              id: remainingThreats[0].id,
+            },
+          });
+
+          return {
+            ok: false,
+            neutralized,
+            threats: remainingThreats.map((t) => t.name),
+          };
         }
       }
 
+      // Se não há ameaças, limpa flags de bloqueio
+      await chrome.storage.local.remove("securityThreat");
+
       return {
-        ok: threats.length === neutralized,
-        neutralized,
-        threats: threats.map((t) => t.name),
+        ok: true,
+        neutralized: threats.length,
+        threats: [],
       };
     } catch (_e) {
-      return { ok: true, neutralized: 0 };
+      return { ok: true, neutralized: 0, threats: [] };
     }
   }
 
   async function enforce() {
     const scanResult = await scanAndNeutralizeThreats();
+
+    if (!scanResult.ok) {
+      throw new Error(`Aki Pro Security: Extensão conflitante detectada (${scanResult.threats.join(", ")}). Desinstale para prosseguir.`);
+    }
 
     // Emite token de autorização criptográfico com validade de 120s
     const token = `aki_arm_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;

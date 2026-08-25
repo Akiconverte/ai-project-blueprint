@@ -5,8 +5,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnDashboard = document.getElementById("btnDashboard");
   const btnSync = document.getElementById("btnSync");
   const btnLoginPortal = document.getElementById("btnLoginPortal");
+  const btnSecurityVerify = document.getElementById("btnSecurityVerify");
 
   const loggedOutCard = document.getElementById("loggedOutCard");
+  const securityBlockedCard = document.getElementById("securityBlockedCard");
+  const threatExtensionName = document.getElementById("threatExtensionName");
   const authenticatedSection = document.getElementById("authenticatedSection");
 
   const statusTitle = document.getElementById("statusTitle");
@@ -35,17 +38,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Carrega status da extensão
   function loadStatus() {
-    chrome.runtime.sendMessage({ action: "GET_STATUS" }, (res) => {
+    chrome.runtime.sendMessage({ action: "GET_SESSION_STATUS" }, (res) => {
       if (!res) return;
 
-      if (!res.isLoggedIn || !res.userEmail) {
-        // Modo Deslogado
+      // 1. Caso de Bloqueio por Extensão Conflitante / Ameaça de Segurança
+      if (res.status === "security_blocked" || (res.securityThreat && res.securityThreat.detected)) {
+        securityBlockedCard.style.display = "block";
+        loggedOutCard.style.display = "none";
+        authenticatedSection.style.display = "none";
+        threatExtensionName.textContent = (res.securityThreat && res.securityThreat.name) || "Cookie-Editor / Extrator";
+        return;
+      }
+
+      securityBlockedCard.style.display = "none";
+
+      // 2. Caso Deslogado
+      if (!res.isLoggedIn || !res.userEmail || res.status === "disconnected") {
         loggedOutCard.style.display = "block";
         authenticatedSection.style.display = "none";
         return;
       }
 
-      // Modo Logado
+      // 3. Caso Logado
       loggedOutCard.style.display = "none";
       authenticatedSection.style.display = "block";
 
@@ -55,9 +69,9 @@ document.addEventListener("DOMContentLoaded", () => {
       statusTitle.textContent = "Connected";
       statusSlot.textContent = `Connected · ${slot}`;
 
-      const name = res.accountName || "Usuário";
+      const name = res.userDisplay || res.accountName || "Usuário";
       const email = res.userEmail;
-      const isAdmin = res.role === "admin" || email.toLowerCase() === "akiconvertemarketing@gmail.com";
+      const isAdmin = res.userRole === "admin" || res.role === "admin" || email.toLowerCase() === "akiconvertemarketing@gmail.com";
 
       userDisplayName.textContent = name;
       userEmailAddress.textContent = email;
@@ -70,10 +84,10 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         adminTag.style.display = "none";
         planValue.textContent = res.planName || "Solo Pro";
-        timeLeftValue.textContent = res.timeDisplay || "30d 0h 00m";
+        timeLeftValue.textContent = res.timeLeft || res.timeDisplay || "1h 00m";
       }
 
-      syncTimestamp.textContent = `Last sync: ${formatCurrentTime()}`;
+      syncTimestamp.textContent = `Last sync: ${res.lastSync || formatCurrentTime()}`;
     });
   }
 
@@ -87,69 +101,83 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Botão de Verificar & Desbloquear
+  if (btnSecurityVerify) {
+    btnSecurityVerify.addEventListener("click", () => {
+      btnSecurityVerify.textContent = "Verificando...";
+      chrome.runtime.sendMessage({ action: "syncSession" }, () => {
+        setTimeout(() => {
+          loadStatus();
+          btnSecurityVerify.innerHTML = `
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span>Verificar & Desbloquear</span>
+          `;
+        }, 500);
+      });
+    });
+  }
+
   // Reload / Refresh
   btnReload.addEventListener("click", () => {
     btnReload.style.transform = "rotate(360deg)";
     btnReload.style.transition = "transform 0.5s ease";
-    loadStatus();
+    chrome.runtime.sendMessage({ action: "syncSession" }, () => {
+      loadStatus();
+    });
     setTimeout(() => {
       btnReload.style.transform = "none";
       btnReload.style.transition = "none";
     }, 500);
   });
 
-  // Copy E-mail
+  // Copiar E-mail
   btnCopyEmail.addEventListener("click", () => {
-    const email = userEmailAddress.textContent;
-    navigator.clipboard.writeText(email).then(() => {
-      btnCopyEmail.textContent = "Copied!";
-      setTimeout(() => {
-        btnCopyEmail.textContent = "Copy";
-      }, 1500);
-    });
+    const text = userEmailAddress.textContent;
+    if (text) {
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btnCopyEmail.textContent;
+        btnCopyEmail.textContent = "Copied!";
+        setTimeout(() => {
+          btnCopyEmail.textContent = orig;
+        }, 1500);
+      });
+    }
   });
 
-  // Select Slot (Session 1..5)
-  sessionSelect.addEventListener("change", () => {
-    const slot = sessionSelect.value;
-    statusSlot.textContent = `Switching · ${slot}...`;
-
-    chrome.runtime.sendMessage({ action: "SWITCH_SLOT", slot }, () => {
-      statusSlot.textContent = `Connected · ${slot}`;
-      syncTimestamp.textContent = `Last sync: ${formatCurrentTime()}`;
-    });
-  });
-
-  // Dashboard Button
+  // Abrir Dashboard
   btnDashboard.addEventListener("click", () => {
-    chrome.runtime.sendMessage({ action: "OPEN_DASHBOARD" }, () => {
-      window.close();
-    });
+    chrome.tabs.create({ url: "https://flowaki.lovable.app/" });
   });
 
-  // Sync now Button
+  // Sincronizar Agora
   btnSync.addEventListener("click", () => {
-    btnSync.textContent = "Syncing...";
-    const slot = sessionSelect.value;
+    btnSync.innerHTML = `
+      <svg class="spin" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+      </svg>
+      <span>Syncing...</span>
+    `;
 
-    chrome.runtime.sendMessage({ action: "SYNC_NOW", slot }, (res) => {
-      if (res && res.success) {
-        btnSync.textContent = "Synced!";
-        statusTitle.textContent = "Connected";
-        statusSlot.textContent = `Connected · ${slot}`;
-      } else {
-        btnSync.textContent = "Error";
-      }
-
-      syncTimestamp.textContent = `Last sync: ${formatCurrentTime()}`;
+    chrome.runtime.sendMessage({ action: "syncSession", slot: sessionSelect.value }, (res) => {
+      loadStatus();
       setTimeout(() => {
         btnSync.innerHTML = `
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
           </svg>
           <span>Sync now</span>
         `;
-      }, 1500);
+      }, 600);
+    });
+  });
+
+  // Troca de Sessão
+  sessionSelect.addEventListener("change", (e) => {
+    const slot = e.target.value;
+    chrome.runtime.sendMessage({ action: "SWITCH_SLOT", slot }, () => {
+      loadStatus();
     });
   });
 });
