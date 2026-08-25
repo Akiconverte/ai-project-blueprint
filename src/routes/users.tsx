@@ -241,7 +241,7 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
   );
 
   return (
-    <AppShell activeTab="users">
+    <AppShell email={email} title="Gerenciar Usuários & Prazos">
       <div className="space-y-6 max-w-6xl mx-auto">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/60 p-6 rounded-2xl border border-slate-800 backdrop-blur-xl">
