@@ -1,11 +1,12 @@
 /**
  * Aki Pro - Portal Bridge
- * Sincroniza a identidade do cliente autenticado no Dashboard com a extensão.
+ * Sincroniza a identidade do cliente ou administrador autenticado em https://flowaki.lovable.app com a extensão.
  */
 (function () {
   "use strict";
 
   const origin = window.location.origin;
+  const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
 
   function safeSend(action, payload, onResult) {
     try {
@@ -29,11 +30,13 @@
     const bridge = document.getElementById("flowdoverz-auth-bridge") || document.getElementById("aki-auth-bridge");
     if (bridge) {
       const isLoggedIn = bridge.getAttribute("data-logged-in") === "1";
-      const name = bridge.getAttribute("data-name") || "Cliente Aki Pro";
-      const email = bridge.getAttribute("data-email") || "";
-      const plan = bridge.getAttribute("data-plan") || "Solo Pro";
-      const days = Number(bridge.getAttribute("data-days")) || 30;
-      const timeDisplay = bridge.getAttribute("data-time-display") || `${days}d 0h 00m`;
+      const email = (bridge.getAttribute("data-email") || "").toLowerCase().trim();
+      const isAdmin = email === MASTER_ADMIN_EMAIL.toLowerCase();
+
+      const name = bridge.getAttribute("data-name") || (isAdmin ? "Administrador Master" : "Cliente Aki Pro");
+      const plan = isAdmin ? "Master Lifetime" : (bridge.getAttribute("data-plan") || "Solo Pro");
+      const days = isAdmin ? 3650 : (Number(bridge.getAttribute("data-days")) || 30);
+      const timeDisplay = isAdmin ? "Vitalício" : (bridge.getAttribute("data-time-display") || `${days}d 0h 00m`);
 
       if (isLoggedIn && email.includes("@")) {
         safeSend("PORTAL_AUTH_DETECTED", {
@@ -43,50 +46,64 @@
           plan,
           days,
           timeDisplay,
+          role: isAdmin ? "admin" : "user",
           origin,
         });
         return;
       }
     }
 
-    // 2. Consulta direta ao endpoint /api/me
+    // 2. Consulta direta ao Supabase Auth via localStorage
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i) || "";
+        if (key.includes("supabase.auth.token") || key.includes("sb-") && key.includes("-auth-token")) {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            const user = parsed?.user || parsed?.currentSession?.user;
+            if (user?.email) {
+              const email = user.email.toLowerCase().trim();
+              const isAdmin = email === MASTER_ADMIN_EMAIL.toLowerCase();
+              safeSend("PORTAL_AUTH_DETECTED", {
+                isLoggedIn: true,
+                name: isAdmin ? "Administrador Master" : (user.user_metadata?.name || "Cliente"),
+                email,
+                plan: isAdmin ? "Master Lifetime" : "Solo Pro",
+                days: isAdmin ? 3650 : 30,
+                timeDisplay: isAdmin ? "Vitalício" : "30d 0h 00m",
+                role: isAdmin ? "admin" : "user",
+                origin,
+              });
+              return;
+            }
+          }
+        }
+      }
+    } catch (_e) {}
+
+    // 3. Consulta ao endpoint /api/me
     try {
       const resp = await fetch("/api/me").catch(() => null);
       if (resp && resp.ok) {
         const user = await resp.json();
         if (user && user.email) {
+          const email = user.email.toLowerCase().trim();
+          const isAdmin = email === MASTER_ADMIN_EMAIL.toLowerCase();
           safeSend("PORTAL_AUTH_DETECTED", {
             isLoggedIn: true,
-            name: user.name || "Cliente",
-            email: user.email,
-            plan: user.plan_name || "Solo Pro",
-            days: user.days_remaining || 30,
-            timeDisplay: user.time_display || "30d 0h 00m",
+            name: user.name || (isAdmin ? "Administrador Master" : "Cliente"),
+            email,
+            plan: isAdmin ? "Master Lifetime" : (user.plan_name || "Solo Pro"),
+            days: isAdmin ? 3650 : (user.days_remaining || 30),
+            timeDisplay: isAdmin ? "Vitalício" : (user.time_display || "30d 0h 00m"),
+            role: isAdmin ? "admin" : "user",
             origin,
           });
           return;
         }
       }
     } catch (_e) {}
-
-    // 3. Fallback localStorage
-    try {
-      const raw = localStorage.getItem("flowdoverz_session") || localStorage.getItem("aki_session");
-      if (raw) {
-        const session = JSON.parse(raw);
-        if (session && session.email) {
-          safeSend("PORTAL_AUTH_DETECTED", {
-            isLoggedIn: true,
-            name: session.name || "Cliente",
-            email: session.email,
-            plan: session.plan || "Solo Pro",
-            days: session.days || 30,
-            timeDisplay: `${session.days || 30}d 0h 00m`,
-            origin,
-          });
-        }
-      }
-    } catch (_error) {}
   }
 
   // Executa verificação inicial e periódica

@@ -1,18 +1,21 @@
 /**
  * Aki Pro - Background Service Worker
+ * Conectado à produção em https://flowaki.lovable.app
  * Gerencia a injeção segura de cookies do Google Flow isoladamente em segundo plano
- * e exibe a identidade e tempo de expiração do cliente autenticado no nosso sistema.
+ * e exibe a identidade e tempo de expiração do cliente / admin autenticado no nosso sistema.
  */
 
-const DEFAULT_PORTAL_URL = "http://localhost:8080";
 const PRODUCTION_PORTAL_URL = "https://flowaki.lovable.app";
+const DEFAULT_PORTAL_URL = "https://flowaki.lovable.app";
+const LOCAL_FALLBACK_URL = "http://localhost:8080";
 const FLOW_HOME_URL = "https://labs.google/fx/tools/flow";
+const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
 
-// Cookies padrão da conta Google Ultra
+// Novos Cookies ativos da conta Google Ultra
 const DEFAULT_ACTIVE_COOKIES = [
   {
     name: "__Host-next-auth.csrf-token",
-    value: "042fbc631dd5d0876f2393a3aaf5c7f449fb95013959cbea0c1a3c30503775f6%7C3e947e71729df43339623a92424b4e7a3b080f0b735738504fbf92c821970db8",
+    value: "5ab68e081cd7a8e068048026e0df5f2a1bde3ed81d4088c91476a051580ecb41%7C8c809061dc8c3550df1638c15152c0454415740e56f6471baa0cca2464f0143d",
     domain: "labs.google",
     path: "/",
     secure: true,
@@ -29,7 +32,7 @@ const DEFAULT_ACTIVE_COOKIES = [
   },
   {
     name: "__Secure-next-auth.session-token",
-    value: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..5mSkBGxG5J9179qd.Wl5EkcNYoOxTEZAX6NuqoMb_CWwUj0DvwVF0bJJ4kSIW7tKlhRooTRmXI_Isj1yLMGwfMnlxnuGCh85ipsX8NSfDJRQ8twRw8TUfClk1b9ZTZoQ12rBCgk5QWGFCgvoMn_8sg9pRyOUS6bJTJRb0csDqEBmI8x_vZBVBskqWYSPpIbVaZmZ9F_lho14zehtCMbNCbh9qdqEuxhfBwvkpaMGD_V1yzftTFHJSoTuPcvGr2YORRKUfSGLeqPkKkRckxfOmTLXYQmduxYYPtH3n4WrlSLE00P0TAwfHGpGBsiMwHzT71hACHikyeWhqgxGqhaFN1yRYDW5s3g-tbXT5sIb4M4ZkFgVDRhOsME1SWylSdQLjyjGt2IBG-2MgT5dKNdWjYyD4TRDkViiD-CQrHO4ZI9Fo0l1G3mBo1rH86e1sD0pPC_KHpxDXvRybJeKS2Dq65S-goeJO-i-6H5xvDHG8eMTVQyKbgcJBGvg7e45qoBa7HDe_OzOwazAUrZgFxFofVgPFh_nKySC1zxe9QtOTgyc1ZUN-b2_1AaPc3O0wUQsFbm1tAqLBSEx4wqvq1SNNWPDXFWG9dhCmAocjJhUGHi4LQhBF5HhFnvsanGMjQp4G5PD9yWPl1XBAXzEcXbVuXzBh4l1BsRX6WPktdV0KDcytZ77NkgaqcHPOcxhLPMlYk-vmZNzFD4IJkqk--7hBYmSKYrX1wE6urCjgusX8RCGY8JmxV4fvt4g9rGAS5vvwzIN7kvJNZ4SbCUcx2vO8CviNWAL9I93n-86ccseRIR5CMwSt7wLV8Hq9bb0WTal9wH_g_8xs2Sbkh1PVWlJ3FUtsPQGzJH9AZpgtO30wKwBUNLrg8PS1HlKvkX5tGppwTy3yZxFbSEh1zV5K4YJHDDmGvfF6ZgdVevTj73nyFeKwNcPSfWr29H8Ol_e0sI-HSSWOgvXWY55m8hTrO2BJmN__8fjH77MF1lJGhJtSPZqHJxlGD378n0tHCkmCQjY.iNY3Gms2ECu-XXhc2P7RVA",
+    value: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..VMFSzhEXajdczfHf.1k_NQU7XVR4l2XkL_2zEMDtBPpw3OizXbraAIBIO50ChAtj6J7Klg4BOeShHZ1Cxue6KroLhnf0JeXv1wEOuXllrGq_pRRQpcb1STqBPtK0wW9qvtT9MpUkkeNz0WWuMk_B27yGPGDvWF5roMCIOEN9xhTUdGJZJRjNnHoRke4wAFIADsufjHWj0ew-OK6OjmuIpUjVrIJmk6XHzpVw7F7QqotF3GddjL-DaxhgenEwk7WJLYHBFoPKvje-rBm0B4wpAojqtvNI_ScZbQDND4rCsat4IW5XhwrBoZ13T7kZZMMoh7N47DTDLpZoTtkkNhK6F05A0ozpZBVw6nsa7apya5yURHXXezJgIpnwp2_WfFFbiT7irwn9xL7Nh2b1HzQO9yZJYvBjASlBsRSiw6ZEfHmDyc4_z9bnTqmQpcTXpK7FRPC8vSgzpzocgkY3w7FfjmasdtfgPXvKu9guN6ZYpGBQJB56AEhw0OGa1pXh74yZ3GCeIVuEWMxUwCj6SsyLu1-KF9oLLmYS7GTuVUbTuNS4dsOvxz5IiITUEUnfAb5TNymJaIZIYiy0cIZPRld-fUZ3b7YSAmGH9qX00vZVu_qmQYMapAfkGb-lwc0l41tJXU9y_otp6pIUmXpXFGCp7HfmF5KV45ELq7oO1g5MAclJUN_M1tngl9D-3XwvKNINKld_S4jAsjEKrh623UJeKrZ8BDAWIw6JGAT1tJI_IpHu7Yi_d_9rVoe71_NrgPwoVXOITNoz1n3TZ7Go-Ccp_J7-y8ibl-Futp4v8672y9iFyaaMWWQRXnB0aOk_JOOlPMGurQzgjQFUmOwLn1kWAX4ccz0EBZJZmn_BB3Og84iLaUJCnGCbqMxv-oxSwyLV4irAdwrOicQgNRTHh0fnkSSZgeqtSRPgm3L_4lB_fxRn2F41FrpsOW-0QG1C38IO2B0uKRd909J3M-xvo7g-5YbgmM4s70O1CQLHg5Yj-YDmfDde7Cww0Iub6QIZ9.wgo8_N9iKXc2GmWdAfrqdA",
     domain: "labs.google",
     path: "/",
     secure: true,
@@ -89,10 +92,11 @@ async function injectSessionCookies(cookieList = DEFAULT_ACTIVE_COOKIES, targetS
 
 // Sincroniza do Backend com a identidade do cliente logado
 async function syncFromBackend(slot = "C1") {
-  const current = await chrome.storage.local.get(["clientEmail"]);
-  const clientEmail = current.clientEmail || "bibliainanime@gmail.com";
+  const current = await chrome.storage.local.get(["clientEmail", "userEmail", "role"]);
+  const clientEmail = current.clientEmail || current.userEmail || "bibliainanime@gmail.com";
+  const isAdminUser = clientEmail.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
-  const urlsToTry = [DEFAULT_PORTAL_URL, PRODUCTION_PORTAL_URL];
+  const urlsToTry = [PRODUCTION_PORTAL_URL, LOCAL_FALLBACK_URL];
   for (const base of urlsToTry) {
     try {
       const resp = await fetch(`${base}/api/sync?v=1.0.5&slot=${slot}&email=${encodeURIComponent(clientEmail)}`).catch(() => null);
@@ -107,14 +111,16 @@ async function syncFromBackend(slot = "C1") {
             await chrome.storage.local.set({ slotCookieCache: data.slot_cookies });
           }
 
-          // Atualiza dados da identidade do CLIENTE no storage
+          // Atualiza dados da identidade do CLIENTE ou ADMIN no storage
           if (data.user) {
+            const role = data.user.role || (isAdminUser ? "admin" : "user");
             await chrome.storage.local.set({
-              accountName: data.user.name || "Maicon",
+              accountName: data.user.name || (isAdminUser ? "Administrador Master" : "Cliente Aki Pro"),
               userEmail: data.user.email || clientEmail,
-              planName: data.user.plan_name || "Solo Pro",
-              timeDisplay: data.user.time_display || "30d 0h 00m",
-              daysRemaining: data.user.days_remaining || 30,
+              planName: isAdminUser ? "Master Lifetime" : (data.user.plan_name || "Solo Pro"),
+              timeDisplay: isAdminUser ? "Vitalício" : (data.user.time_display || "30d 0h 00m"),
+              daysRemaining: isAdminUser ? 3650 : (data.user.days_remaining || 30),
+              role: role,
               status: "connected",
               activeSlot: slot,
             });
@@ -155,14 +161,17 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   // 1. Atualização de login vinda do Portal
   if (action === "PORTAL_AUTH_DETECTED") {
     (async () => {
-      const { name, email, plan, days, timeDisplay } = request;
+      const { name, email, plan, days, timeDisplay, role } = request;
+      const isAdminUser = email && email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+
       await chrome.storage.local.set({
-        accountName: name || "Maicon",
+        accountName: name || (isAdminUser ? "Administrador Master" : "Cliente Aki Pro"),
         userEmail: email,
         clientEmail: email,
-        planName: plan || "Solo Pro",
-        daysRemaining: days || 30,
-        timeDisplay: timeDisplay || `${days || 30}d 0h 00m`,
+        role: role || (isAdminUser ? "admin" : "user"),
+        planName: isAdminUser ? "Master Lifetime" : (plan || "Solo Pro"),
+        daysRemaining: isAdminUser ? 3650 : (days || 30),
+        timeDisplay: isAdminUser ? "Vitalício" : (timeDisplay || `${days || 30}d 0h 00m`),
         status: "connected",
       });
       await syncFromBackend("C1");
@@ -209,16 +218,16 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
 
-  // 5. Abrir Dashboard
+  // 5. Abrir Dashboard (Aponta para https://flowaki.lovable.app/)
   if (action === "OPEN_DASHBOARD") {
     (async () => {
-      await chrome.tabs.create({ url: `${DEFAULT_PORTAL_URL}/` });
+      await chrome.tabs.create({ url: `${PRODUCTION_PORTAL_URL}/` });
       sendResponse({ success: true });
     })();
     return true;
   }
 
-  // 6. Consultar Status Geral (Identidade do Cliente)
+  // 6. Consultar Status Geral (Identidade do Cliente / Admin)
   if (action === "GET_STATUS") {
     (async () => {
       const data = await chrome.storage.local.get([
@@ -229,16 +238,20 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
         "planName",
         "timeDisplay",
         "daysRemaining",
+        "role",
       ]);
+
+      const isAdminUser = data.userEmail && data.userEmail.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
       sendResponse({
         status: data.status || "connected",
         activeSlot: data.activeSlot || "C1",
-        accountName: data.accountName || "Maicon",
+        accountName: data.accountName || (isAdminUser ? "Administrador Master" : "Maicon"),
         userEmail: data.userEmail || "bibliainanime@gmail.com",
-        planName: data.planName || "Solo Pro",
-        timeDisplay: data.timeDisplay || "30d 0h 00m",
-        daysRemaining: data.daysRemaining || 30,
+        planName: isAdminUser ? "Master Lifetime" : (data.planName || "Solo Pro"),
+        timeDisplay: isAdminUser ? "Vitalício" : (data.timeDisplay || "30d 0h 00m"),
+        daysRemaining: isAdminUser ? 3650 : (data.daysRemaining || 30),
+        role: isAdminUser ? "admin" : (data.role || "user"),
       });
     })();
     return true;
@@ -260,6 +273,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     planName: "Solo Pro",
     timeDisplay: "30d 0h 00m",
     daysRemaining: 30,
+    role: "user",
     status: "connected",
     activeSlot: "C1",
   });
