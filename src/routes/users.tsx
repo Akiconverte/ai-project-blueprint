@@ -57,48 +57,104 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
   const [days, setDays] = useState(30);
   const [daysToAdd, setDaysToAdd] = useState(30);
 
-  // Fetch users
+  // Fetch users direto do Supabase client_users
   const usersQuery = useQuery<UserItem[]>({
     queryKey: ["admin-users"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/users");
-      const data = await res.json();
-      return data.users || [];
+      // 1. Tenta buscar direto da tabela client_users do Supabase
+      const { data, error } = await supabase
+        .from("client_users" as any)
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return (data as any[]).map((row) => {
+          const expiresAtStr = row.expires_at || new Date(Date.now() + 30 * 86400000).toISOString();
+          const diffMs = new Date(expiresAtStr).getTime() - Date.now();
+          const days = Math.max(0, Math.floor(diffMs / (24 * 60 * 60 * 1000)));
+          const hours = Math.max(0, Math.floor((diffMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)));
+          const minutes = Math.max(0, Math.floor((diffMs % (60 * 60 * 1000)) / (60 * 1000)));
+          const isExpired = diffMs <= 0;
+
+          return {
+            id: row.id,
+            name: row.name || "Cliente",
+            email: row.email,
+            planName: row.plan_name || "Solo Pro",
+            daysRemaining: days,
+            timeDisplay: isExpired ? "Expirado" : `${days}d ${hours}h ${minutes}m`,
+            isExpired,
+            isActive: row.is_active ?? true,
+            role: row.role || "user",
+          };
+        });
+      }
+
+      // Fallback para API local
+      const res = await fetch("/api/admin/users").catch(() => null);
+      if (res && res.ok) {
+        const d = await res.json();
+        return d.users || [];
+      }
+      return [];
     },
   });
 
   // Create User Mutation
   const createMutation = useMutation({
-    mutationFn: async (payload: any) => {
-      const res = await fetch("/api/admin/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      return await res.json();
-    },
-    onSuccess: (data) => {
-      if (data.success) {
-        toast.success("Usuário criado com sucesso!");
-        setCreateOpen(false);
-        setName("");
-        setUserEmail("");
-        queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      } else {
-        toast.error(data.error || "Erro ao criar usuário.");
+    mutationFn: async (payload: { name: string; email: string; planName: string; days: number }) => {
+      const expiresAt = new Date(Date.now() + payload.days * 24 * 60 * 60 * 1000).toISOString();
+      const { error } = await supabase.from("client_users" as any).insert({
+        name: payload.name,
+        email: payload.email.toLowerCase().trim(),
+        plan_name: payload.planName,
+        role: "user",
+        expires_at: expiresAt,
+        is_active: true,
+      } as any);
+
+      if (error) {
+        // Fallback local API
+        await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
       }
+      return { success: true };
+    },
+    onSuccess: () => {
+      toast.success("Usuário criado com sucesso!");
+      setCreateOpen(false);
+      setName("");
+      setUserEmail("");
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao criar usuário.");
     },
   });
 
   // Renew Days Mutation
   const renewMutation = useMutation({
     mutationFn: async ({ id, daysToAdd }: { id: string; daysToAdd: number }) => {
-      const res = await fetch(`/api/admin/users/${id}`, {
+      const target = (usersQuery.data || []).find((u) => u.id === id);
+      const baseTime = Date.now();
+      const nextExpiresAt = new Date(baseTime + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
+
+      await supabase
+        .from("client_users" as any)
+        .update({ expires_at: nextExpiresAt } as any)
+        .eq("id", id);
+
+      // Fallback local API
+      await fetch(`/api/admin/users/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ daysToAdd }),
-      });
-      return await res.json();
+      }).catch(() => null);
+
+      return { success: true };
     },
     onSuccess: () => {
       toast.success("Tempo de acesso renovado!");
@@ -111,8 +167,9 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
   // Delete User Mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
-      return await res.json();
+      await supabase.from("client_users" as any).delete().eq("id", id);
+      await fetch(`/api/admin/users/${id}`, { method: "DELETE" }).catch(() => null);
+      return { success: true };
     },
     onSuccess: () => {
       toast.success("Usuário removido.");
