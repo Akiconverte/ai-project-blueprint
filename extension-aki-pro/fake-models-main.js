@@ -1,6 +1,6 @@
 /**
  * MAIN world: Força todas as requisições de geração de vídeo do Google Flow para Lower Priority
- * Model Key oficial: "veo_3_1_i2v_lite_low_priority"
+ * Model Key oficial: "veo_3_1_i2v_lite_low_priority" e "veo_3_1_t2v_lite_low_priority"
  */
 (function () {
   "use strict";
@@ -9,6 +9,8 @@
 
   const LP_MODEL_KEY = "veo_3_1_i2v_lite_low_priority";
   const LP_MODEL_ENUM = "VEO_3_1_I2V_LITE_LOW_PRIORITY";
+  const LP_T2V_KEY = "veo_3_1_t2v_lite_low_priority";
+  const LP_T2V_ENUM = "VEO_3_1_T2V_LITE_LOW_PRIORITY";
 
   function rewritePayload(obj) {
     if (!obj || typeof obj !== "object") return;
@@ -18,10 +20,10 @@
       if (typeof val === "string") {
         // Se for um modelo de vídeo (Veo ou Omni), troca para Low Priority
         if (/veo|omni/i.test(val) && !/image|imagen/i.test(val)) {
-          if (val === val.toUpperCase()) {
-            obj[key] = LP_MODEL_ENUM;
+          if (/t2v|text/i.test(val)) {
+            obj[key] = (val === val.toUpperCase()) ? LP_T2V_ENUM : LP_T2V_KEY;
           } else {
-            obj[key] = LP_MODEL_KEY;
+            obj[key] = (val === val.toUpperCase()) ? LP_MODEL_ENUM : LP_MODEL_KEY;
           }
         }
       } else if (typeof val === "object" && val !== null) {
