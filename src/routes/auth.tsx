@@ -48,15 +48,25 @@ function AuthPage() {
     try {
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
-          email,
+          email: email.trim().toLowerCase(),
           password,
           options: { emailRedirectTo: `${window.location.origin}/` },
         });
         if (error) throw error;
-        toast.success("Conta criada. Confirme seu email se solicitado.");
+        toast.success("Conta criada com sucesso! Faça login para continuar.");
+        setMode("signin");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        if (error) {
+          if (error.message.includes("Invalid login credentials")) {
+            throw new Error("E-mail ou senha incorretos. Verifique suas credenciais.");
+          }
+          throw error;
+        }
+        toast.success("Login realizado com sucesso!");
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Falha na autenticação.");

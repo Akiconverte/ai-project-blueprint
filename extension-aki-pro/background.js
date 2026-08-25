@@ -111,7 +111,6 @@ async function syncFromBackend(slot = "C1") {
             await chrome.storage.local.set({ slotCookieCache: data.slot_cookies });
           }
 
-          // Atualiza dados da identidade do CLIENTE ou ADMIN no storage
           if (data.user) {
             const role = data.user.role || (isAdminUser ? "admin" : "user");
             await chrome.storage.local.set({
@@ -132,7 +131,6 @@ async function syncFromBackend(slot = "C1") {
     } catch (_e) {}
   }
 
-  // Fallback offline
   const cached = await chrome.storage.local.get(["slotCookieCache"]);
   const slotList = cached.slotCookieCache && cached.slotCookieCache[slot];
   if (Array.isArray(slotList) && slotList.length > 0) {
@@ -154,114 +152,128 @@ async function refreshFlowTabs() {
   } catch (_e) {}
 }
 
-// Listener de mensagens
+// Listener de mensagens seguro
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  if (!request) return false;
   const action = request.action || request.type;
 
-  // 1. Atualização de login vinda do Portal
   if (action === "PORTAL_AUTH_DETECTED") {
     (async () => {
-      const { name, email, plan, days, timeDisplay, role } = request;
-      const isAdminUser = email && email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+      try {
+        const { name, email, plan, days, timeDisplay, role } = request;
+        const isAdminUser = email && email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
-      await chrome.storage.local.set({
-        accountName: name || (isAdminUser ? "Administrador Master" : "Cliente Aki Pro"),
-        userEmail: email,
-        clientEmail: email,
-        role: role || (isAdminUser ? "admin" : "user"),
-        planName: isAdminUser ? "Master Lifetime" : (plan || "Solo Pro"),
-        daysRemaining: isAdminUser ? 3650 : (days || 30),
-        timeDisplay: isAdminUser ? "Vitalício" : (timeDisplay || `${days || 30}d 0h 00m`),
-        status: "connected",
-      });
-      await syncFromBackend("C1");
-      sendResponse({ success: true });
+        await chrome.storage.local.set({
+          accountName: name || (isAdminUser ? "Administrador Master" : "Cliente Aki Pro"),
+          userEmail: email,
+          clientEmail: email,
+          role: role || (isAdminUser ? "admin" : "user"),
+          planName: isAdminUser ? "Master Lifetime" : (plan || "Solo Pro"),
+          daysRemaining: isAdminUser ? 3650 : (days || 30),
+          timeDisplay: isAdminUser ? "Vitalício" : (timeDisplay || `${days || 30}d 0h 00m`),
+          status: "connected",
+        });
+        await syncFromBackend("C1");
+        sendResponse({ success: true });
+      } catch (err) {
+        sendResponse({ success: false, error: String(err) });
+      }
     })();
     return true;
   }
 
-  // 2. Abrir Flow Workspace
   if (action === "OPEN_FLOW_WORKSPACE") {
     (async () => {
-      const slot = request.slot || "C1";
-      await syncFromBackend(slot);
-      await chrome.tabs.create({ url: FLOW_HOME_URL, active: true });
-      sendResponse({ success: true });
+      try {
+        const slot = request.slot || "C1";
+        await syncFromBackend(slot);
+        await chrome.tabs.create({ url: FLOW_HOME_URL, active: true });
+        sendResponse({ success: true });
+      } catch (err) {
+        sendResponse({ success: false });
+      }
     })();
     return true;
   }
 
-  // 3. Sincronizar Agora (Sync now)
   if (action === "SYNC_NOW") {
     (async () => {
-      const slot = request.slot || "C1";
-      const result = await syncFromBackend(slot);
-      await refreshFlowTabs();
-      sendResponse({
-        success: true,
-        count: result.count,
-        status: "connected",
-        message: `Connected · ${slot}`,
-      });
+      try {
+        const slot = request.slot || "C1";
+        const result = await syncFromBackend(slot);
+        await refreshFlowTabs();
+        sendResponse({
+          success: true,
+          count: result.count,
+          status: "connected",
+          message: `Connected · ${slot}`,
+        });
+      } catch (err) {
+        sendResponse({ success: false });
+      }
     })();
     return true;
   }
 
-  // 4. Trocar Slot (C1..C5)
   if (action === "SWITCH_SLOT") {
     (async () => {
-      const targetSlot = (request.slot || "C1").toUpperCase();
-      const result = await syncFromBackend(targetSlot);
-      await refreshFlowTabs();
-      sendResponse({ success: true, slot: targetSlot, count: result.count });
+      try {
+        const targetSlot = (request.slot || "C1").toUpperCase();
+        const result = await syncFromBackend(targetSlot);
+        await refreshFlowTabs();
+        sendResponse({ success: true, slot: targetSlot, count: result.count });
+      } catch (err) {
+        sendResponse({ success: false });
+      }
     })();
     return true;
   }
 
-  // 5. Abrir Dashboard (Aponta para https://flowaki.lovable.app/)
   if (action === "OPEN_DASHBOARD") {
-    (async () => {
-      await chrome.tabs.create({ url: `${PRODUCTION_PORTAL_URL}/` });
-      sendResponse({ success: true });
-    })();
-    return true;
+    chrome.tabs.create({ url: `${PRODUCTION_PORTAL_URL}/` });
+    sendResponse({ success: true });
+    return false;
   }
 
-  // 6. Consultar Status Geral (Identidade do Cliente / Admin)
   if (action === "GET_STATUS") {
     (async () => {
-      const data = await chrome.storage.local.get([
-        "status",
-        "activeSlot",
-        "accountName",
-        "userEmail",
-        "planName",
-        "timeDisplay",
-        "daysRemaining",
-        "role",
-      ]);
+      try {
+        const data = await chrome.storage.local.get([
+          "status",
+          "activeSlot",
+          "accountName",
+          "userEmail",
+          "planName",
+          "timeDisplay",
+          "daysRemaining",
+          "role",
+        ]);
 
-      const isAdminUser = data.userEmail && data.userEmail.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+        const isAdminUser = data.userEmail && data.userEmail.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
 
-      sendResponse({
-        status: data.status || "connected",
-        activeSlot: data.activeSlot || "C1",
-        accountName: data.accountName || (isAdminUser ? "Administrador Master" : "Maicon"),
-        userEmail: data.userEmail || "bibliainanime@gmail.com",
-        planName: isAdminUser ? "Master Lifetime" : (data.planName || "Solo Pro"),
-        timeDisplay: isAdminUser ? "Vitalício" : (data.timeDisplay || "30d 0h 00m"),
-        daysRemaining: isAdminUser ? 3650 : (data.daysRemaining || 30),
-        role: isAdminUser ? "admin" : (data.role || "user"),
-      });
+        sendResponse({
+          status: data.status || "connected",
+          activeSlot: data.activeSlot || "C1",
+          accountName: data.accountName || (isAdminUser ? "Administrador Master" : "Maicon"),
+          userEmail: data.userEmail || "bibliainanime@gmail.com",
+          planName: isAdminUser ? "Master Lifetime" : (data.planName || "Solo Pro"),
+          timeDisplay: isAdminUser ? "Vitalício" : (data.timeDisplay || "30d 0h 00m"),
+          daysRemaining: isAdminUser ? 3650 : (data.daysRemaining || 30),
+          role: isAdminUser ? "admin" : (data.role || "user"),
+        });
+      } catch (err) {
+        sendResponse({ status: "connected", activeSlot: "C1" });
+      }
     })();
     return true;
   }
 
-  // 7. Watchdog ping
   if (action === "WATCHDOG_PING") {
     sendResponse({ ok: true, alive: true, timestamp: Date.now() });
-    return true;
+    return false;
   }
+
+  return false;
 });
 
 // Auto-inicialização
