@@ -62,76 +62,61 @@ function AccountsPage({ email }: { email: string | undefined }) {
   const sessionsQuery = useQuery<SessionSummary[]>({
     queryKey: ["sessions"],
     queryFn: async () => {
-      try {
-        return await listFn();
-      } catch (_e) {
-        // Fallback direto no Supabase client
-        const { data, error } = await supabase
-          .from("automation_sessions" as any)
-          .select("id, account_name, target_url, csrf_token, callback_url, session_token, status, last_checked_at, updated_at")
-          .is("deleted_at", null)
-          .order("created_at", { ascending: true });
-
-        if (error) throw error;
-        return (data || []).map((row: any) => ({
-          id: row.id,
-          accountName: row.account_name,
-          targetUrl: row.target_url,
-          status: row.status === "active" || row.status === "expired" ? row.status : "unknown",
-          lastCheckedAt: row.last_checked_at,
-          updatedAt: row.updated_at,
-          hasCsrfToken: Boolean(row.csrf_token && row.csrf_token.trim()),
-          hasCallbackUrl: Boolean(row.callback_url && row.callback_url.trim()),
-          hasSessionToken: Boolean(row.session_token && row.session_token.trim()),
-          sessionTokenFingerprint: row.session_token ? `…${row.session_token.slice(-6)}` : null,
-        }));
+      // 1. Tenta buscar da API de sessões com privilégio total no Supabase
+      const res = await fetch("/api/sessions").catch(() => null);
+      if (res && res.ok) {
+        const d = await res.json();
+        if (d.sessions && Array.isArray(d.sessions)) {
+          return d.sessions.map((row: any) => ({
+            id: row.id,
+            accountName: row.account_name,
+            targetUrl: row.target_url,
+            status: row.status === "active" || row.status === "expired" ? row.status : "unknown",
+            lastCheckedAt: row.last_checked_at,
+            updatedAt: row.updated_at,
+            hasCsrfToken: Boolean(row.csrf_token && row.csrf_token.trim()),
+            hasCallbackUrl: Boolean(row.callback_url && row.callback_url.trim()),
+            hasSessionToken: Boolean(row.session_token && row.session_token.trim()),
+            sessionTokenFingerprint: row.session_token ? `…${row.session_token.slice(-6)}` : null,
+          }));
+        }
       }
+
+      // 2. Fallback direto no Supabase client
+      const { data, error } = await supabase
+        .from("automation_sessions" as any)
+        .select("id, account_name, target_url, csrf_token, callback_url, session_token, status, last_checked_at, updated_at")
+        .is("deleted_at", null)
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+      return (data || []).map((row: any) => ({
+        id: row.id,
+        accountName: row.account_name,
+        targetUrl: row.target_url,
+        status: row.status === "active" || row.status === "expired" ? row.status : "unknown",
+        lastCheckedAt: row.last_checked_at,
+        updatedAt: row.updated_at,
+        hasCsrfToken: Boolean(row.csrf_token && row.csrf_token.trim()),
+        hasCallbackUrl: Boolean(row.callback_url && row.callback_url.trim()),
+        hasSessionToken: Boolean(row.session_token && row.session_token.trim()),
+        sessionTokenFingerprint: row.session_token ? `…${row.session_token.slice(-6)}` : null,
+      }));
     },
   });
 
   const upsertMutation = useMutation({
     mutationFn: async (input: SessionUpsertInput) => {
-      try {
-        return await upsertFn({ data: input });
-      } catch (_e) {
-        // Fallback direto no Supabase client
-        if (input.id) {
-          const updatePayload: any = {
-            account_name: input.accountName,
-            target_url: input.targetUrl,
-            updated_at: new Date().toISOString(),
-          };
-          if (input.csrfToken !== undefined) updatePayload.csrf_token = input.csrfToken ?? "";
-          if (input.callbackUrl !== undefined) updatePayload.callback_url = input.callbackUrl ?? "";
-          if (input.sessionToken !== undefined) updatePayload.session_token = input.sessionToken ?? "";
-
-          const { data, error } = await supabase
-            .from("automation_sessions" as any)
-            .update(updatePayload)
-            .eq("id", input.id)
-            .select()
-            .single();
-
-          if (error) throw error;
-          return data;
-        } else {
-          const { data, error } = await supabase
-            .from("automation_sessions" as any)
-            .insert({
-              account_name: input.accountName,
-              target_url: input.targetUrl,
-              csrf_token: input.csrfToken ?? "",
-              callback_url: input.callbackUrl ?? "",
-              session_token: input.sessionToken ?? "",
-              status: "active",
-            })
-            .select()
-            .single();
-
-          if (error) throw error;
-          return data;
-        }
+      const res = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Falha ao salvar a conta no Supabase.");
       }
+      return data.session;
     },
     onSuccess: () => {
       toast.success(editing ? "Cookies atualizados." : "Conta criada.");
@@ -144,7 +129,10 @@ function AccountsPage({ email }: { email: string | undefined }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/sessions/${id}`, { method: "DELETE" });
+      return await res.json();
+    },
     onSuccess: () => {
       toast.success("Conta removida.");
       setConfirmDelete(null);

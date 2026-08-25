@@ -216,6 +216,102 @@ export default {
         }
       }
 
+      // 4.3. ENDPOINTS DE SESSÕES / COOKIES (GERENCIAMENTO SEGURO)
+      if (url.pathname === "/api/sessions") {
+        const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
+        const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
+
+        if (request.method === "GET") {
+          try {
+            const resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&is.deleted_at=null&order=created_at.asc`, {
+              headers: {
+                apikey: SUPABASE_SECRET,
+                Authorization: `Bearer ${SUPABASE_SECRET}`,
+              },
+            });
+            const data = await resp.json();
+            return new Response(JSON.stringify({ success: true, sessions: data || [] }), {
+              status: 200,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            });
+          } catch (e) {
+            return new Response(JSON.stringify({ success: false, sessions: [] }), { status: 200 });
+          }
+        }
+
+        if (request.method === "POST") {
+          try {
+            const body = await request.json();
+            const sessionPayload = {
+              account_name: body.accountName || body.account_name || "Conta Ultra",
+              target_url: body.targetUrl || body.target_url || "https://labs.google/fx/tools/flow",
+              csrf_token: body.csrfToken || body.csrf_token || "",
+              callback_url: body.callbackUrl || body.callback_url || "",
+              session_token: body.sessionToken || body.session_token || "",
+              status: "active",
+              user_id: "7b2c892a-995b-4b05-8641-a76f8428b3e7",
+              updated_at: new Date().toISOString(),
+            };
+
+            let resp;
+            if (body.id) {
+              resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?id=eq.${body.id}`, {
+                method: "PATCH",
+                headers: {
+                  apikey: SUPABASE_SECRET,
+                  Authorization: `Bearer ${SUPABASE_SECRET}`,
+                  "Content-Type": "application/json",
+                  Prefer: "return=representation",
+                },
+                body: JSON.stringify(sessionPayload),
+              });
+            } else {
+              resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions`, {
+                method: "POST",
+                headers: {
+                  apikey: SUPABASE_SECRET,
+                  Authorization: `Bearer ${SUPABASE_SECRET}`,
+                  "Content-Type": "application/json",
+                  Prefer: "return=representation",
+                },
+                body: JSON.stringify(sessionPayload),
+              });
+            }
+
+            const data = await resp.json();
+            return new Response(JSON.stringify({ success: true, session: data }), {
+              status: 200,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: String(err) }), {
+              status: 400,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            });
+          }
+        }
+      }
+
+      if (url.pathname.startsWith("/api/sessions/")) {
+        const id = url.pathname.replace("/api/sessions/", "");
+        const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
+        const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
+
+        if (request.method === "DELETE") {
+          await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?id=eq.${id}`, {
+            method: "DELETE",
+            headers: {
+              apikey: SUPABASE_SECRET,
+              Authorization: `Bearer ${SUPABASE_SECRET}`,
+            },
+          });
+          return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+      }
+
       // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES
       if (url.pathname === "/api/sync") {
         const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
