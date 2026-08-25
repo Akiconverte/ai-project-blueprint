@@ -77,62 +77,58 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
   const [renewValue, setRenewValue] = useState(30);
   const [renewUnit, setRenewUnit] = useState<"minutes" | "hours" | "days" | "months">("days");
 
-  // Fetch users direto do Supabase client_users
+  // Fetch users via API server-side (usa service key que bypassa RLS)
   const usersQuery = useQuery<UserItem[]>({
     queryKey: ["admin-users"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("client_users" as any)
-        .select("*")
-        .order("created_at", { ascending: false });
+      const resp = await fetch("/api/admin/users/list");
+      const result = await resp.json();
+      if (!result.success || !Array.isArray(result.users)) return [];
 
-      if (!error && Array.isArray(data) && data.length > 0) {
-        return (data as any[]).map((row) => {
-          const isUserAdmin = row.email?.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
-          if (isUserAdmin) {
-            return {
-              id: row.id,
-              name: "Administrador Master",
-              email: row.email,
-              planName: "Master Lifetime",
-              timeDisplay: "Vitalício",
-              isExpired: false,
-              isActive: true,
-              role: "admin",
-              expiresAt: row.expires_at,
-            };
-          }
-
-          const expiresAtStr = row.expires_at || new Date(Date.now() + 3600000).toISOString();
-          const diffMs = new Date(expiresAtStr).getTime() - Date.now();
-          const isExpired = diffMs <= 0;
-          const isActive = row.is_active !== false;
-
-          let display = "Expirado";
-          if (!isActive) {
-            display = "Bloqueado";
-          } else if (!isExpired) {
-            const totalMins = Math.floor(diffMs / 60000);
-            const days = Math.floor(totalMins / 1440);
-            const hours = Math.floor((totalMins % 1440) / 60);
-            const mins = totalMins % 60;
-            display = days > 0 ? `${days}d ${hours}h ${mins}m` : (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
-          }
-
+      return result.users.map((row: any) => {
+        const isUserAdmin = row.email?.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase();
+        if (isUserAdmin) {
           return {
             id: row.id,
-            name: row.name || "Cliente",
+            name: "Administrador Master",
             email: row.email,
-            planName: row.plan_name || "Solo Pro",
-            timeDisplay: display,
-            isExpired,
-            isActive,
-            role: row.role || "user",
-            expiresAt: expiresAtStr,
+            planName: "Master Lifetime",
+            timeDisplay: "Vitalício",
+            isExpired: false,
+            isActive: true,
+            role: "admin",
+            expiresAt: row.expires_at,
           };
-        });
-      }
-      return [];
+        }
+
+        const expiresAtStr = row.expires_at || new Date(Date.now() + 3600000).toISOString();
+        const diffMs = new Date(expiresAtStr).getTime() - Date.now();
+        const isExpired = diffMs <= 0;
+        const isActive = row.is_active !== false;
+
+        let display = "Expirado";
+        if (!isActive) {
+          display = "Bloqueado";
+        } else if (!isExpired) {
+          const totalMins = Math.floor(diffMs / 60000);
+          const days = Math.floor(totalMins / 1440);
+          const hours = Math.floor((totalMins % 1440) / 60);
+          const mins = totalMins % 60;
+          display = days > 0 ? `${days}d ${hours}h ${mins}m` : (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
+        }
+
+        return {
+          id: row.id,
+          name: row.name || "Cliente",
+          email: row.email,
+          planName: row.plan_name || "Solo Pro",
+          timeDisplay: display,
+          isExpired,
+          isActive,
+          role: row.role || "user",
+          expiresAt: expiresAtStr,
+        };
+      });
     },
   });
 
@@ -222,15 +218,24 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
     },
   });
 
-  // Delete User Mutation
+  // Delete User Mutation — via API server-side com service key (bypassa RLS)
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await supabase.from("client_users" as any).delete().eq("id", id);
-      return { success: true };
+    mutationFn: async ({ id, email: userEmail }: { id: string; email: string }) => {
+      const resp = await fetch("/api/admin/users/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, email: userEmail }),
+      });
+      const data = await resp.json();
+      if (!data.success) throw new Error(data.error || "Erro ao excluir usuário.");
+      return data;
     },
     onSuccess: () => {
-      toast.success("Usuário removido com sucesso.");
+      toast.success("Usuário removido com sucesso do banco de dados.");
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir usuário.");
     },
   });
 
@@ -420,7 +425,7 @@ function UsersManagementPage({ email }: { email: string | undefined }) {
                                 variant="ghost"
                                 onClick={() => {
                                   if (confirm(`Tem certeza que deseja excluir ${u.name}?`)) {
-                                    deleteMutation.mutate(u.id);
+                                    deleteMutation.mutate({ id: u.id, email: u.email });
                                   }
                                 }}
                                 className="h-8 text-slate-500 hover:text-red-400 hover:bg-red-500/10"

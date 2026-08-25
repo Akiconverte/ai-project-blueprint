@@ -140,15 +140,6 @@ function AuthPage() {
 
         <CardContent className="pt-4">
           <Tabs value={mode} onValueChange={(v) => setMode(v as "signin" | "signup")} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 bg-slate-950 border border-slate-800 mb-6">
-              <TabsTrigger value="signin" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-black font-semibold text-xs">
-                Entrar
-              </TabsTrigger>
-              <TabsTrigger value="signup" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-black font-semibold text-xs">
-                Criar Conta (1h Teste)
-              </TabsTrigger>
-            </TabsList>
-
             <form onSubmit={submit} className="space-y-4">
               {mode === "signup" && (
                 <div className="space-y-1.5">
@@ -204,7 +195,7 @@ function AuthPage() {
                   <Loader2 className="size-4 animate-spin mr-2" />
                 ) : (
                   <>
-                    <span>{mode === "signin" ? "Acessar Plataforma" : "Iniciar Teste Grátis (1h)"}</span>
+                    <span>Acessar Plataforma</span>
                     <ArrowRight className="size-4 ml-2" />
                   </>
                 )}

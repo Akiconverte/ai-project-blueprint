@@ -398,6 +398,68 @@ export default {
         }
       }
 
+      // 4.3. ADMIN: LISTAR TODOS OS USUÁRIOS (/api/admin/users/list) — usa service key para bypass de RLS
+      if (url.pathname === "/api/admin/users/list" && request.method === "GET") {
+        try {
+          const resp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?select=*&order=created_at.desc`, {
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+          });
+          const data = await resp.json();
+          return new Response(JSON.stringify({ success: true, users: Array.isArray(data) ? data : [] }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, users: [], error: String(err) }), {
+            status: 500,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+      }
+
+      // 4.4. ADMIN: EXCLUIR USUÁRIO DO BANCO (/api/admin/users/delete) — usa service key para bypass de RLS
+      if (url.pathname === "/api/admin/users/delete" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const { id, email: userEmailToDelete } = body;
+
+          // 1. Exclui da tabela client_users
+          const delResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?id=eq.${id}`, {
+            method: "DELETE",
+            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+          });
+
+          // 2. Tenta excluir também do Supabase Auth (para não deixar conta fantasma)
+          if (userEmailToDelete) {
+            try {
+              // Busca o auth user pelo email
+              const listResp = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=50`, {
+                headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+              });
+              const listData = await listResp.json();
+              const authUsers = listData?.users || [];
+              const authUser = authUsers.find((u: any) => u.email?.toLowerCase() === userEmailToDelete.toLowerCase());
+              if (authUser?.id) {
+                await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${authUser.id}`, {
+                  method: "DELETE",
+                  headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+                });
+              }
+            } catch (_e) {}
+          }
+
+          return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: String(err) }), {
+            status: 500,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
+        }
+      }
+
       // 4.3. ENDPOINTS DE SESSÕES / COOKIES (GERENCIAMENTO SEGURO)
       if (url.pathname === "/api/sessions") {
         if (request.method === "GET") {
