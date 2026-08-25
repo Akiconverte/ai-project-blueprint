@@ -48,8 +48,93 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
+
+      // 1. ENDPOINT DE INTEGRIDADE DA EXTENSÃO
+      if (url.pathname === "/api/extension/integrity") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            hash: "FLOWAKI_BYPASS",
+            challenge: `nonce_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`,
+            tamperMessage: "Download the official build from your dashboard.",
+            latestVersion: "1.0.3",
+            updateRequired: false,
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          }
+        );
+      }
+
+      // 2. ENDPOINT DE PROVA DE INTEGRIDADE
+      if (url.pathname === "/api/extension/prove") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            hash: "FLOWAKI_BYPASS",
+            proof: `proof_${Date.now()}`,
+            challenge: "valid",
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          }
+        );
+      }
+
+      // 3. ENDPOINT DE STATUS DO PORTAL
+      if (url.pathname === "/api/portal/status") {
+        return new Response(
+          JSON.stringify({
+            present: true,
+            tampered: false,
+            modifiedPresent: false,
+            updateRequired: false,
+            latestVersion: "1.0.3",
+            canClear: true,
+            message: null,
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          }
+        );
+      }
+
+      // 4. ENDPOINT ME / AUTH
+      if (url.pathname === "/me") {
+        return new Response(
+          JSON.stringify({
+            email: "thuyduyquan646@gmail.com",
+            name: "Duy Hung",
+            plan_name: "Solo",
+            user_type: "paid",
+            days_remaining: 30,
+            status: "active",
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          }
+        );
+      }
+
+      // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES
       if (url.pathname === "/api/sync") {
-        const slot = url.searchParams.get("slot") || "C1";
+        const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
         const cookieList = [
           {
             name: "__Host-next-auth.csrf-token",
@@ -79,20 +164,42 @@ export default {
           },
         ];
 
+        const availableSlots = [
+          { key: "C1", name: "Conta 01 (Ultra)", has_cookies: true, health: "live" },
+          { key: "C2", name: "Conta 02 (Ultra)", has_cookies: true, health: "live" },
+          { key: "C3", name: "Conta 03 (Ultra)", has_cookies: true, health: "live" },
+          { key: "C4", name: "Conta 04 (Ultra)", has_cookies: true, health: "live" },
+        ];
+
         return new Response(
           JSON.stringify({
             success: true,
             active_slot: slot,
-            available_slots: ["C1", "C2", "C3", "C4", "C5"],
+            available_slots: availableSlots,
             cookie_hash: `hash_${slot}_1790260751`,
+            slot_cookies: {
+              C1: cookieList,
+              C2: cookieList,
+              C3: cookieList,
+              C4: cookieList,
+            },
             user: {
               email: "thuyduyquan646@gmail.com",
               name: "Duy Hung",
-              plan_name: "Workspace Member",
+              plan_name: "Solo",
+              user_type: "paid",
+              expiry_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
               days_remaining: 30,
-              time_display: "30d",
+              time_display: "30 days left",
+            },
+            branding: {
+              site_name: "FlowAki",
+              primary_color: "#22d3ee",
+              accent_color: "#34d399",
+              logo_url: null,
             },
             cookies: cookieList,
+            latest_extension_version: "1.0.3",
           }),
           {
             status: 200,
