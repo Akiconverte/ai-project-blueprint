@@ -842,7 +842,6 @@ export default {
               logo_url: null,
             },
             cookies: deliveredCookies,
-            debug_info,
             latest_extension_version: "1.0.5",
           }),
           {
