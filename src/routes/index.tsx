@@ -14,8 +14,14 @@ import {
   FolderArchive,
   Layers,
   ArrowRight,
+  MonitorCheck,
+  RefreshCcw,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { listSessions, getSyncPayload } from "@/lib/automation.functions";
+import type { SessionSummary } from "@/lib/automation-types";
 
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
@@ -39,6 +45,55 @@ export const Route = createFileRoute("/")({
 function DashboardPage({ email }: { email: string | undefined }) {
   const isMaster = isAdmin(email);
   const [deviceTab, setDeviceTab] = useState<"desktop" | "mobile">("desktop");
+  
+  const listFn = useServerFn(listSessions);
+  const getPayloadFn = useServerFn(getSyncPayload);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [slot, setSlot] = useState("C1");
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const sessionsQuery2 = useQuery<SessionSummary[]>({
+    queryKey: ["sessions"],
+    queryFn: () => listFn(),
+    enabled: isMounted,
+  });
+  const sessions = sessionsQuery2.data ?? [];
+
+  useEffect(() => {
+    if (!isMounted) return;
+    getPayloadFn()
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          window.postMessage(
+            { type: "FLOWAKI_INJECT_COOKIES", slot, sessions: rows },
+            "*"
+          );
+        }
+      })
+      .catch(() => {});
+  }, [isMounted, slot]);
+
+  const handleSync = async () => {
+    setIsSyncing(true);
+    try {
+      const rows = await getPayloadFn().catch(() => []);
+      window.postMessage(
+        { type: "FLOWAKI_INJECT_COOKIES", action: "TRIGGER_SYNC", slot, sessions: rows },
+        "*"
+      );
+      setTimeout(() => {
+        setIsSyncing(false);
+        toast.success("Sincronização realizada com a extensão.");
+      }, 800);
+    } catch {
+      setIsSyncing(false);
+      toast.error("Erro ao enviar comando para a extensão.");
+    }
+  };
 
   // Consulta dados do usuário no Supabase
   const userProfileQuery = useQuery({
@@ -197,6 +252,49 @@ function DashboardPage({ email }: { email: string | undefined }) {
               {profile.timeDisplay}
             </div>
             <p className="text-[11px] text-slate-500">Tempo de validade da sua conta na plataforma</p>
+          </div>
+        </div>
+
+        {/* Extension Control Panel (Merged) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-6 backdrop-blur-sm space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                <MonitorCheck className="size-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">Extensão Conectada</h3>
+                <p className="text-sm text-slate-400">A ponte segura com o navegador está ativa e pronta.</p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-6 backdrop-blur-sm space-y-4">
+            <div>
+              <h3 className="font-bold text-white mb-1">Injetar Sessão (Slot)</h3>
+              <p className="text-xs text-slate-400 mb-3">Selecione o slot salvo que a extensão deve utilizar na próxima ação.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <select
+                value={slot}
+                onChange={(e) => setSlot(e.target.value)}
+                className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              >
+                {sessions.length === 0 ? (
+                  <option value="C1">Nenhuma conta salva (Usar C1 por padrão)</option>
+                ) : (
+                  sessions.map((s, index) => (
+                    <option key={s.id} value={`C${index + 1}`}>
+                      {s.accountName} (Slot C{index + 1})
+                    </option>
+                  ))
+                )}
+              </select>
+              <Button onClick={handleSync} disabled={isSyncing} variant="secondary" size="sm" className="whitespace-nowrap bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 hover:text-cyan-300">
+                <RefreshCcw className={`mr-2 size-4 ${isSyncing ? "animate-spin" : ""}`} />
+                {isSyncing ? "Sincronizando..." : "Force Sync"}
+              </Button>
+            </div>
           </div>
         </div>
 

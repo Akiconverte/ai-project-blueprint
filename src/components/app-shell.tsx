@@ -44,7 +44,6 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
           { to: "/accounts", label: "Contas Google Flow", icon: KeyRound },
         ]
       : []),
-    { to: "/extension", label: "Painel da Extensão", icon: Puzzle },
   ];
 
   return (
