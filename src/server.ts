@@ -18,9 +18,15 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
+import { createClient } from "@supabase/supabase-js";
+
 const SUPABASE_URL = "https://zeqlaqnarsuiyarchkey.supabase.co";
 const SUPABASE_SECRET = "sb_secret_P8Op0J-qqG3QR8Z2hTkTGQ_XBBu0EjO";
 const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
+
+const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SECRET, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
@@ -627,19 +633,16 @@ export default {
         try {
           if (!clientEmail) throw new Error("No email provided");
 
-          let fetchUrl = `${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`;
+          const { data: sData, error: sErr } = await supabaseAdmin
+            .from("automation_sessions")
+            .select("*")
+            .is("deleted_at", null)
+            .order("created_at", { ascending: true });
 
-          const sResp = await fetch(fetchUrl, {
-            headers: {
-              apikey: SUPABASE_SECRET,
-              Authorization: `Bearer ${SUPABASE_SECRET}`,
-            },
-          });
-          const sData = await sResp.json().catch((e) => ({ fetch_error: String(e) }));
-          if (Array.isArray(sData)) {
+          if (sData && Array.isArray(sData)) {
             rows = sData;
           } else {
-            rowsErr = { status: sResp.status, body: sData };
+            rowsErr = sErr;
           }
         } catch (err) {
           rowsErr = { catch: String(err) };
@@ -739,13 +742,11 @@ export default {
         if (!isAdminUser) {
           let foundUser = false;
           try {
-            const uResp = await fetch(
-              `${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=*`,
-              {
-                headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-              },
-            );
-            const uData = await uResp.json();
+            const { data: uData } = await supabaseAdmin
+              .from("client_users")
+              .select("*")
+              .eq("email", clientEmail);
+
             if (Array.isArray(uData) && uData.length > 0) {
               const u = uData[0];
               foundUser = true;
