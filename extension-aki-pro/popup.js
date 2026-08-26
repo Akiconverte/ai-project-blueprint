@@ -96,7 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Botão de Login no Portal
   if (btnLoginPortal) {
     btnLoginPortal.addEventListener("click", () => {
-      chrome.tabs.create({ url: "https://flowaki.lovable.app/auth" });
+      chrome.tabs.create({ url: "https://flowaki.lovable.app/login" });
       window.close();
     });
   }

@@ -38,6 +38,11 @@ async function performCompleteLogout() {
   await chrome.storage.local.set({
     isLoggedIn: false,
     status: "disconnected",
+    userEmail: "",
+    clientEmail: "",
+    userDisplay: "",
+    planName: "",
+    timeLeft: "",
   });
   await notifyTabsOfForceLogout();
 }

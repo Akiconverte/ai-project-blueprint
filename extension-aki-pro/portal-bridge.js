@@ -25,8 +25,16 @@
   }
 
   // Verifica estado de autenticação no portal oficial
-  async function checkAuth() {
-    // 1. Elemento Bridge no DOM do portal oficial
+  function checkAuth() {
+    const pathname = window.location.pathname.toLowerCase();
+
+    // 1. Se estiver na página de login ou auth, o usuário está DESLOGADO
+    if (pathname.startsWith("/login") || pathname.startsWith("/auth") || pathname.startsWith("/signin")) {
+      safeSend("PORTAL_LOGOUT_DETECTED", { origin: window.location.origin });
+      return;
+    }
+
+    // 2. Elemento Bridge no DOM do portal oficial
     const bridge = document.getElementById("aki-auth-bridge");
     if (bridge) {
       const isLoggedIn = bridge.getAttribute("data-logged-in") === "1";
@@ -50,14 +58,15 @@
           origin: window.location.origin,
         });
         return;
-      } else if (bridge.getAttribute("data-logged-in") === "0") {
+      } else {
         safeSend("PORTAL_LOGOUT_DETECTED", { origin: window.location.origin });
         return;
       }
     }
 
-    // 2. Consulta aos tokens do Supabase no localStorage
+    // 3. Consulta tokens ativos do Supabase no localStorage (apenas em rotas autenticadas)
     try {
+      let foundValidSession = false;
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i) || "";
         if (key.includes("supabase") || key.includes("aki_pro_supabase_auth_token") || key.includes("auth-token")) {
@@ -65,9 +74,13 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             const user = parsed?.user || parsed?.currentSession?.user;
-            if (user?.email) {
+            const expiresAt = parsed?.expires_at || parsed?.currentSession?.expires_at;
+
+            // Se o token existe e não está expirado
+            if (user?.email && (!expiresAt || expiresAt * 1000 > Date.now())) {
               const email = user.email.toLowerCase().trim();
               const isAdmin = email === MASTER_ADMIN_EMAIL.toLowerCase();
+              foundValidSession = true;
 
               safeSend("PORTAL_AUTH_DETECTED", {
                 isLoggedIn: true,
@@ -84,10 +97,11 @@
           }
         }
       }
-    } catch (_e) {}
 
-    // 3. Se estiver na tela /auth sem sessão ativa
-    if (window.location.pathname.startsWith("/auth")) {
+      if (!foundValidSession) {
+        safeSend("PORTAL_LOGOUT_DETECTED", { origin: window.location.origin });
+      }
+    } catch (_e) {
       safeSend("PORTAL_LOGOUT_DETECTED", { origin: window.location.origin });
     }
   }
@@ -97,6 +111,9 @@
     if (!evt.data) return;
     if (evt.data.type === "FLOWAKI_LAUNCH_FLOW" || evt.data.type === "FLOWAKI_INJECT_COOKIES") {
       safeSend("syncSession", { slot: evt.data.slot || "C1" }, () => {});
+    }
+    if (evt.data.type === "PORTAL_LOGOUT_DETECTED" || evt.data.type === "USER_LOGGED_OUT") {
+      safeSend("PORTAL_LOGOUT_DETECTED", { origin: window.location.origin });
     }
   });
 
@@ -111,5 +128,5 @@
   window.addEventListener("storage", checkAuth);
 
   checkAuth();
-  setInterval(checkAuth, 2000);
+  setInterval(checkAuth, 1500);
 })();
