@@ -259,7 +259,7 @@ function AccountsPage({ email }: { email: string | undefined }) {
               <option value="C1">Nenhuma conta salva (Usar C1 por padrão)</option>
             ) : (
               sessions.map((s, index) => (
-                <option key={s.id} value={s.id}>
+                <option key={s.id} value={`C${index + 1}`}>
                   {s.accountName} (Slot C{index + 1})
                 </option>
               ))
