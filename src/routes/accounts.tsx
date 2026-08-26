@@ -125,6 +125,7 @@ function AccountsPage({ email }: { email: string | undefined }) {
       void queryClient.invalidateQueries({ queryKey: ["sessions"] });
     },
     onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Falha ao salvar conta."),
   });
 
   const deleteMutation = useMutation({
