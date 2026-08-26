@@ -130,6 +130,49 @@ export function SessionDialog({
             />
           </div>
 
+          <div className="my-2 border-y border-border py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="jsonImport" className="text-cyan-400 font-semibold flex items-center gap-2">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Importar JSON de Cookies (Rápido)
+              </Label>
+              <Textarea
+                id="jsonImport"
+                onChange={(event) => {
+                  try {
+                    const parsed = JSON.parse(event.target.value);
+                    if (Array.isArray(parsed)) {
+                      const newForm = { ...form };
+                      let imported = 0;
+                      parsed.forEach((c) => {
+                        if (c.name === "__Host-next-auth.csrf-token") { newForm.csrfToken = c.value; imported++; }
+                        if (c.name === "__Secure-next-auth.callback-url") { newForm.callbackUrl = c.value; imported++; }
+                        if (c.name === "__Secure-next-auth.session-token") { newForm.sessionToken = c.value; imported++; }
+                      });
+                      if (imported > 0) {
+                        setForm(newForm);
+                        event.target.value = "";
+                      }
+                    }
+                  } catch (e) {
+                    // ignore parse errors while typing
+                  }
+                }}
+                rows={3}
+                placeholder="Cole aqui o JSON exportado da extensão (ex: EditThisCookie)..."
+                className="resize-y font-mono text-xs bg-cyan-950/20 border-cyan-500/30 focus:border-cyan-500/60"
+                spellCheck={false}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Cole o array de cookies JSON. Os campos abaixo serão preenchidos automaticamente.
+              </p>
+            </div>
+          </div>
+
           {COOKIE_FIELDS.map(({ key, cookie, hint }) => (
             <div key={key} className="grid gap-2">
               <Label htmlFor={key} className="font-mono text-[11px] break-all">
