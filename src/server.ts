@@ -626,24 +626,22 @@ export default {
         try {
           if (!clientEmail) throw new Error("No email provided");
 
-          const userResp = await fetch(
-            `${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=id`,
-            {
+          let authUserId = null;
+          try {
+            const listResp = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=50`, {
               headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-            },
-          );
-          const userData = await userResp.json();
-          let targetUserId = null;
-
-          if (Array.isArray(userData) && userData.length > 0) {
-            targetUserId = userData[0].id;
-          }
+            });
+            const listData = await listResp.json();
+            if (listData && listData.users) {
+              const u = listData.users.find((u: any) => u.email?.toLowerCase() === clientEmail.toLowerCase());
+              if (u) authUserId = u.id;
+            }
+          } catch (e) {}
 
           let fetchUrl = `${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`;
 
-          // Only filter by user_id if we aren't the master admin, otherwise we might see none or all (master admin shouldn't really be syncing cookies, but just in case, we apply the filter if targetUserId was found).
-          if (targetUserId && !isAdminUser) {
-            fetchUrl += `&user_id=eq.${targetUserId}`;
+          if (authUserId && !isAdminUser) {
+            fetchUrl += `&user_id=eq.${authUserId}`;
           }
 
           const sResp = await fetch(fetchUrl, {

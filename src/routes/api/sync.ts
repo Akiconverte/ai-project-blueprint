@@ -110,15 +110,24 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       );
     }
 
+    let authUserId = null;
+    try {
+      const { data: listData } = await supabaseAdmin.auth.admin.listUsers();
+      if (listData && listData.users) {
+        const u = listData.users.find(u => u.email?.toLowerCase() === clientEmail.toLowerCase());
+        if (u) authUserId = u.id;
+      }
+    } catch (e) {}
+
     // 3. Busca sessões ativas do Google Flow
     let fetchQuery = supabaseAdmin
       .from("automation_sessions")
       .select("id, account_name, csrf_token, callback_url, session_token")
       .is("deleted_at", null)
       .order("created_at", { ascending: true });
-
-    if (userRecords && userRecords.length > 0 && !isAdminUser) {
-      fetchQuery = fetchQuery.eq("user_id", userRecords[0].id);
+      
+    if (authUserId && !isAdminUser) {
+        fetchQuery = fetchQuery.eq("user_id", authUserId);
     }
 
     const { data: rows, error } = await fetchQuery;
