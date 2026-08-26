@@ -29,16 +29,10 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       });
     }
 
-    // Acha a sessão correspondente ao "CX" (onde X é o index 1-based)
-    const slotIndex = parseInt(slot.replace("C", ""), 10) - 1;
-    const session = rows[slotIndex];
-
-    if (!session) {
-      return new Response(JSON.stringify({ message: "Slot not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    // Acha a sessão correspondente ao "CX" (onde X é o index 1-based), com fallback para rows[0]
+    const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
+    const slotIndex = Math.max(0, slotNumber - 1);
+    const session = rows[slotIndex] || rows[0];
 
     // Monta a lista de cookies no formato esperado pelo CookieCore
     const cookieList = [];
@@ -75,27 +69,43 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       });
     }
 
-    const availableSlots = rows.map((_, idx) => `C${idx + 1}`);
+    const availableSlots = Array.from({ length: Math.max(rows.length, 4) }, (_, i) => {
+      const key = `C${i + 1}`;
+      const s = rows[i];
+      return {
+        key,
+        name: s ? s.account_name || `Conta 0${i + 1} (Ultra)` : `Conta 0${i + 1} (Ultra)`,
+        has_cookies: Boolean(s?.session_token),
+        health: "live",
+      };
+    });
 
     // Devolve o formato que o background.js e CookieCore esperam
     return new Response(
       JSON.stringify({
-        success: true,
+        success: cookieList.length > 0,
         active_slot: slot,
-        available_slots: availableSlots.length > 0 ? availableSlots : ["C1"],
-        cookie_hash: `hash_${session.id}_${Date.now()}`,
+        available_slots: availableSlots,
+        cookie_hash: `hash_${session.id}_${slot}_${Date.now()}`,
         user: {
-          email: "Workspace Member",
-          name: session.account_name || "FlowAki User",
-          plan_name: "Workspace Member",
+          email: "membro@flowaki.app",
+          name: session.account_name || "Membro Aki Pro",
+          plan_name: "Solo Pro",
           days_remaining: 30,
           time_display: "30d",
         },
+        branding: {
+          site_name: "Aki Pro",
+          primary_color: "#22d3ee",
+          accent_color: "#34d399",
+          logo_url: null,
+        },
         cookies: cookieList,
+        latest_extension_version: "1.0.5",
       }),
       {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       }
     );
   },

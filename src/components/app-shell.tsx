@@ -120,15 +120,6 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
 
         <main className={cn("flex-1 px-4 py-6 md:px-8 md:py-8")}>{children}</main>
       </div>
-      
-      {/* Extension Bridge: The browser extension reads this to know if the user is logged in */}
-      <div 
-        id="flowdoverz-auth-bridge" 
-        data-logged-in={email ? "1" : "0"} 
-        data-email={email || ""} 
-        data-days="999" 
-        style={{ display: "none" }} 
-      />
     </div>
   );
 }

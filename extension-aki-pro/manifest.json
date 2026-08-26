@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Aki Pro",
   "version": "1.0.5",
-  "description": "Aki Pro - Google Flow AI Creative Studio com proteção de sessão e modelos avançados.",
+  "description": "Aki Pro - Google Flow AI Creative Studio com conexão segura e contas sincronizadas.",
   "permissions": [
     "cookies",
     "storage",
@@ -12,9 +12,8 @@
   ],
   "host_permissions": [
     "*://*.labs.google/*",
-    "https://flowaki.lovable.app/*",
-    "http://localhost/*",
-    "http://127.0.0.1/*"
+    "*://*.google.com/*",
+    "https://flowaki.lovable.app/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -27,7 +26,8 @@
         "*://*.labs.google/*"
       ],
       "js": [
-        "fake-models-main.js"
+        "fake-models-main.js",
+        "watchdog-main.js"
       ],
       "run_at": "document_start",
       "world": "MAIN"
@@ -41,10 +41,6 @@
       "css": [
         "early-credits.css"
       ],
-      "js": [
-        "persistent_lock.js",
-        "watchdog-isolated.js"
-      ],
       "run_at": "document_start",
       "all_frames": false
     },
@@ -55,17 +51,35 @@
         "*://*.labs.google/*"
       ],
       "js": [
-        "fake-credits.js",
-        "content.js"
+        "watchdog-isolated.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://labs.google/fx/tools/flow*",
+        "https://labs.google/fx/*",
+        "*://*.labs.google/*"
+      ],
+      "js": [
+        "fake-credits.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
     },
     {
       "matches": [
-        "https://flowaki.lovable.app/*",
-        "http://localhost/*",
-        "http://127.0.0.1/*"
+        "*://*.labs.google/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://flowaki.lovable.app/*"
       ],
       "js": [
         "portal-bridge.js"

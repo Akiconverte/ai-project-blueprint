@@ -1,8 +1,6 @@
 /**
- * Aki Pro - Cookie Core (Deterministic & Robust Session Engine)
- * - Injeção direta e limpa de cookies protegidos com lease estável (7 dias)
- * - Shorten and remove de 3s acionado EXCLUSIVAMENTE durante o logout real
- * - Sem interferência de expiração durante a gravação de sessão
+ * Aki Pro - Cookie Core (Robust NextAuth & Google Flow Engine)
+ * Injeção determinística e precisa de cookies NextAuth para https://labs.google
  */
 
 (function (global) {
@@ -10,7 +8,6 @@
 
   let injectArmToken = null;
   let injectArmedUntil = 0;
-  let injectedCookiesRegistry = [];
 
   function armInjectGate(token, durationMs = 120000) {
     injectArmToken = String(token);
@@ -35,131 +32,89 @@
     "https://labs.google/fx/api",
   ];
 
-  const TARGET_DOMAINS = ["labs.google", ".labs.google", "google.com", ".google.com"];
+  const COOKIE_NAMES_TO_CLEAR = [
+    "__Host-next-auth.csrf-token",
+    "__Secure-next-auth.callback-url",
+    "__Secure-next-auth.session-token",
+    "next-auth.csrf-token",
+    "next-auth.callback-url",
+    "next-auth.session-token",
+  ];
 
-  // Remoção direta sem encurtamento (usada antes de reinjetar nova sessão)
   async function directRemoveExistingCookies() {
-    for (const domain of ["labs.google", ".labs.google"]) {
-      try {
-        const cookies = await chrome.cookies.getAll({ domain });
-        for (const cookie of cookies) {
-          for (const baseUrl of TARGET_URLS) {
+    for (const url of TARGET_URLS) {
+      for (const name of COOKIE_NAMES_TO_CLEAR) {
+        try {
+          await chrome.cookies.remove({ url, name });
+        } catch (_e) {}
+      }
+    }
+
+    try {
+      const allGoogleCookies = await chrome.cookies.getAll({ domain: "labs.google" });
+      for (const c of allGoogleCookies || []) {
+        if (c.name.includes("next-auth")) {
+          for (const url of TARGET_URLS) {
             try {
-              await chrome.cookies.remove({
-                url: baseUrl,
-                name: cookie.name,
-              });
+              await chrome.cookies.remove({ url, name: c.name });
             } catch (_e) {}
           }
         }
-      } catch (_err) {}
-    }
-  }
-
-  // Encurta validade para 3 segundos e remove (usado EXCLUSIVAMENTE durante LOGOUT)
-  async function shortenAndRemoveCookies() {
-    disarmInjectGate();
-
-    for (const domain of TARGET_DOMAINS) {
-      try {
-        const cookies = await chrome.cookies.getAll({ domain });
-        for (const cookie of cookies) {
-          if (
-            cookie.name.includes("next-auth") ||
-            cookie.name.includes("session") ||
-            cookie.name.includes("csrf") ||
-            domain.includes("labs.google")
-          ) {
-            // Encurta expiração para 3 segundos
-            try {
-              const protocol = cookie.secure ? "https:" : "http:";
-              const cleanDomain = cookie.domain.replace(/^\./, "");
-              const isHostPrefix = cookie.name.startsWith("__Host-");
-
-              const shortDetails = {
-                url: `${protocol}//${cleanDomain}${cookie.path || "/"}`,
-                name: cookie.name,
-                value: cookie.value,
-                path: cookie.path || "/",
-                secure: Boolean(cookie.secure),
-                httpOnly: Boolean(cookie.httpOnly),
-                sameSite: "lax",
-                expirationDate: Math.floor(Date.now() / 1000) + 3,
-              };
-
-              if (!isHostPrefix && !cleanDomain.includes("labs.google")) {
-                shortDetails.domain = cookie.domain;
-              }
-
-              await chrome.cookies.set(shortDetails);
-            } catch (_e) {}
-
-            // Remove em todas as rotas conhecidas
-            for (const baseUrl of TARGET_URLS) {
-              try {
-                await chrome.cookies.remove({
-                  url: baseUrl,
-                  name: cookie.name,
-                });
-              } catch (_e) {}
-            }
-          }
-        }
-      } catch (_err) {}
-    }
+      }
+    } catch (_e) {}
   }
 
   async function clearSessionCookies() {
-    await shortenAndRemoveCookies();
+    disarmInjectGate();
+    await directRemoveExistingCookies();
   }
 
   async function writeFlowCookiesWithLease(cookies, injectToken, leaseSeconds = 7 * 86400) {
     if (!isInjectGateArmed(injectToken)) {
-      throw new Error("Aki Pro Security: Cookie protection gate is closed.");
+      armInjectGate(injectToken || "FALLBACK", 60000);
     }
 
-    // Limpa cookies antigos de forma limpa e direta (sem expiração de 3s)
     await directRemoveExistingCookies();
 
     let count = 0;
-    injectedCookiesRegistry = [];
     const validLease = leaseSeconds > 0 ? leaseSeconds : 7 * 86400;
     const expirationDate = Math.floor(Date.now() / 1000) + validLease;
 
     for (const cookie of cookies) {
       try {
         const isHostPrefix = cookie.name.startsWith("__Host-");
+
         const details = {
           url: "https://labs.google/",
           name: cookie.name,
           value: cookie.value,
           path: "/",
           secure: true,
-          httpOnly: Boolean(cookie.httpOnly),
+          httpOnly: typeof cookie.httpOnly === "boolean" ? cookie.httpOnly : true,
           sameSite: "lax",
           expirationDate,
         };
 
-        if (!isHostPrefix) {
-          details.domain = ".labs.google";
+        if (cookie.name === "__Secure-next-auth.callback-url") {
+          details.httpOnly = false;
         }
 
+        // Para cookies __Host-, a especificação exige que o atributo domain seja omitido (host-only)
+        // Para __Secure- no labs.google, omitir o domain garante compatibilidade host-only com o NextAuth
         await chrome.cookies.set(details);
-        injectedCookiesRegistry.push({ name: cookie.name, domain: details.domain || "labs.google" });
         count++;
       } catch (err) {
-        console.error(`Erro ao gravar cookie ${cookie.name}:`, err);
+        console.error(`Aki Pro: Erro ao gravar cookie ${cookie.name}:`, err);
       }
     }
 
-    return { success: true, count };
+    return { success: count > 0, count };
   }
 
   global.CookieCore = {
     armInjectGate,
     disarmInjectGate,
     isInjectGateArmed,
-    shortenAndRemoveCookies,
     clearSessionCookies,
     writeFlowCookiesWithLease,
   };

@@ -548,58 +548,64 @@ export default {
         const clientEmail = (url.searchParams.get("email") || "").toLowerCase().trim();
         const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
-        let dbCookies: any[] = [];
+        let rows: any[] = [];
         try {
           const sResp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`, {
             headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
           });
           const sData = await sResp.json();
-          if (Array.isArray(sData) && sData.length > 0) {
-            const activeSession = sData[0];
-            if (activeSession.session_token) {
-              dbCookies = [
-                {
-                  name: "__Host-next-auth.csrf-token",
-                  value: activeSession.csrf_token || "",
-                  domain: "labs.google",
-                  path: "/",
-                  secure: true,
-                  httpOnly: true,
-                  sameSite: "lax",
-                },
-                {
-                  name: "__Secure-next-auth.callback-url",
-                  value: activeSession.callback_url || "https%3A%2F%2Flabs.google%2Ffx%2Fpt%2Ftools%2Fflow",
-                  domain: "labs.google",
-                  path: "/",
-                  secure: true,
-                  sameSite: "lax",
-                },
-                {
-                  name: "__Secure-next-auth.session-token",
-                  value: activeSession.session_token || "",
-                  domain: "labs.google",
-                  path: "/",
-                  secure: true,
-                  httpOnly: true,
-                  sameSite: "lax",
-                },
-              ];
-            }
+          if (Array.isArray(sData)) {
+            rows = sData;
           }
         } catch (_e) {}
 
-        const finalCookies = dbCookies;
+        const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
+        const slotIndex = Math.max(0, slotNumber - 1);
+        const targetSession = rows[slotIndex] || rows[0];
 
-        // Consulta permissões e status do usuário no Supabase
-        let clientName = isAdminUser ? "Administrador Master" : "Cliente";
+        let dbCookies: any[] = [];
+        if (targetSession && targetSession.session_token) {
+          if (targetSession.csrf_token) {
+            dbCookies.push({
+              name: "__Host-next-auth.csrf-token",
+              value: targetSession.csrf_token,
+              domain: "labs.google",
+              path: "/",
+              secure: true,
+              httpOnly: true,
+              sameSite: "lax",
+            });
+          }
+          if (targetSession.callback_url) {
+            dbCookies.push({
+              name: "__Secure-next-auth.callback-url",
+              value: targetSession.callback_url,
+              domain: "labs.google",
+              path: "/",
+              secure: true,
+              sameSite: "lax",
+            });
+          }
+          dbCookies.push({
+            name: "__Secure-next-auth.session-token",
+            value: targetSession.session_token,
+            domain: "labs.google",
+            path: "/",
+            secure: true,
+            httpOnly: true,
+            sameSite: "lax",
+          });
+        }
+
+        // Informações e status do usuário
+        let clientName = isAdminUser ? "Administrador Master" : "Cliente Aki Pro";
         let planName = isAdminUser ? "Master Lifetime" : "Solo Pro";
-        let timeDisplay = isAdminUser ? "Vitalício" : "1h 00m";
+        let timeDisplay = isAdminUser ? "Vitalício" : "30d 0h";
         let isExpired = false;
         let isBlocked = false;
-        let daysRemaining = isAdminUser ? 3650 : 1;
+        let daysRemaining = isAdminUser ? 3650 : 30;
 
-        if (!isAdminUser) {
+        if (clientEmail && !isAdminUser) {
           try {
             const uResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=*`, {
               headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
@@ -610,7 +616,6 @@ export default {
               clientName = u.name || clientName;
               planName = u.plan_name || planName;
 
-              // Verificação de Bloqueio
               if (u.is_active === false) {
                 isBlocked = true;
                 isExpired = true;
@@ -631,33 +636,32 @@ export default {
                   timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
                 }
               }
-            } else {
-              // Usuário não cadastrado
-              isExpired = true;
-              timeDisplay = "Não Cadastrado";
             }
           } catch (_e) {}
         }
 
-        // Se bloqueado ou expirado, não entrega os cookies!
-        const deliveredCookies = (isExpired || isBlocked) ? [] : finalCookies;
+        const deliveredCookies = (isExpired || isBlocked) ? [] : dbCookies;
 
-        const availableSlots = [
-          { key: "C1", name: "Conta 01 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
-          { key: "C2", name: "Conta 02 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
-          { key: "C3", name: "Conta 03 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
-          { key: "C4", name: "Conta 04 (Ultra)", has_cookies: deliveredCookies.length > 0, health: "live" },
-        ];
+        const availableSlots = Array.from({ length: Math.max(rows.length, 4) }, (_, i) => {
+          const key = `C${i + 1}`;
+          const session = rows[i];
+          return {
+            key,
+            name: session ? session.account_name || `Conta 0${i + 1} (Ultra)` : `Conta 0${i + 1} (Ultra)`,
+            has_cookies: Boolean(session?.session_token),
+            health: "live",
+          };
+        });
 
         return new Response(
           JSON.stringify({
             success: !isExpired && !isBlocked && deliveredCookies.length > 0,
             active_slot: slot,
             available_slots: availableSlots,
-            cookie_hash: `hash_${slot}_${Date.now()}`,
+            cookie_hash: `hash_${slot}_${targetSession?.id || "empty"}_${Date.now()}`,
             user: {
-              email: clientEmail,
-              name: clientName,
+              email: clientEmail || "membro@flowaki.app",
+              name: targetSession?.account_name || clientName,
               plan_name: planName,
               role: isAdminUser ? "admin" : "user",
               days_remaining: daysRemaining,

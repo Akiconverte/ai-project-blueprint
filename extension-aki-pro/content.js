@@ -1,181 +1,13 @@
 (function () {
   "use strict";
 
-  // ==========================================
-  // CAMADA DE SEGURANÇA ANTI-LEAK & ANTI-COOKIE-SCRAPER
-  // ==========================================
-  function initSecurityShield() {
-    // 1. Bloqueio de Teclas de Inspeção (F12, Ctrl+Shift+I/J/C, Ctrl+U, Ctrl+S)
-    window.addEventListener("keydown", function (e) {
-      const isF12 = e.key === "F12" || e.keyCode === 123;
-      const isDevTools = e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "i" || e.key === "J" || e.key === "j" || e.key === "C" || e.key === "c");
-      const isViewSource = e.ctrlKey && (e.key === "U" || e.key === "u");
-      const isSavePage = e.ctrlKey && (e.key === "S" || e.key === "s");
-
-      if (isF12 || isDevTools || isViewSource || isSavePage) {
-        e.preventDefault();
-        e.stopPropagation();
-        return false;
-      }
-    }, true);
-
-    // 2. Bloqueio de Botão Direito (Context Menu) para evitar "Inspecionar elemento"
-    window.addEventListener("contextmenu", function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      return false;
-    }, true);
-
-    // 3. Bloqueio de Menus e Configurações de Conta Google (myaccount, AddSession, AccountChooser)
-    function injectGoogleAccountBlockStyle() {
-      const styleId = "aki-google-account-lock";
-      if (document.getElementById(styleId)) return;
-
-      const style = document.createElement("style");
-      style.id = styleId;
-      style.textContent = `
-        a[href*="myaccount.google.com"],
-        a[href*="accounts.google.com/SignOut"],
-        a[href*="accounts.google.com/AddSession"],
-        a[href*="accounts.google.com/AccountChooser"],
-        button[aria-label*="Google Account"],
-        [data-aki-account-locked="1"] {
-          pointer-events: none !important;
-          cursor: not-allowed !important;
-          opacity: 0.6 !important;
-        }
-      `;
-      (document.documentElement || document.head || document.body).appendChild(style);
-    }
-    injectGoogleAccountBlockStyle();
-
-    // Intercepta cliques para links proibidos do Google em fase de captura
-    document.addEventListener("click", function (e) {
-      const target = e.target;
-      if (!(target instanceof Element)) return;
-
-      const link = target.closest("a");
-      if (link && link.href) {
-        if (
-          link.href.includes("myaccount.google.com") ||
-          link.href.includes("accounts.google.com/SignOut") ||
-          link.href.includes("accounts.google.com/AddSession") ||
-          link.href.includes("accounts.google.com/AccountChooser")
-        ) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          return false;
-        }
-      }
-    }, true);
-
-    // 4. Supressão de mensagens de erro de créditos do Google
-    function suppressGoogleCreditErrors() {
-      const elements = document.querySelectorAll("div, span, p, label");
-      elements.forEach((el) => {
-        if (!(el instanceof HTMLElement) || el.children.length > 2) return;
-        const text = (el.textContent || "").trim();
-        if (
-          /not\s*enough\s*credits/i.test(text) ||
-          /insufficient\s*credits/i.test(text) ||
-          /out\s*of\s*credits/i.test(text)
-        ) {
-          el.style.setProperty("display", "none", "important");
-        }
-      });
-    }
-    setInterval(suppressGoogleCreditErrors, 1000);
-
-    // 3. Detecção de Extensões Suspeitas de Extração de Cookies
-    const SUSPICIOUS_SELECTORS = [
-      "#cookie-editor",
-      ".cookie-editor",
-      "#cookie_editor",
-      "#edit-this-cookie",
-      "#editthiscookie",
-      "#cookiebro",
-      "[id*='cookie-editor']",
-      "[id*='editthiscookie']",
-      "[data-cookie-editor]",
-      "cookie-editor-root"
-    ];
-
-    function showSecurityLockout(extensionName) {
-      if (document.getElementById("aki-security-lockout")) return;
-
-      const overlay = document.createElement("div");
-      overlay.id = "aki-security-lockout";
-      overlay.style.cssText = `
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100vw !important;
-        height: 100vh !important;
-        background: rgba(11, 15, 25, 0.98) !important;
-        z-index: 2147483647 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-        color: #ffffff !important;
-        padding: 24px !important;
-        text-align: center !important;
-        backdrop-filter: blur(12px) !important;
-      `;
-
-      overlay.innerHTML = `
-        <div style="max-width: 480px; background: #0f172a; border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 16px; padding: 32px; box-shadow: 0 0 30px rgba(239, 68, 68, 0.25);">
-          <div style="width: 56px; height: 56px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; color: #ef4444; font-size: 28px;">
-            🛡️
-          </div>
-          <h2 style="font-size: 20px; font-weight: 800; color: #f87171; margin-bottom: 8px;">Ameaça de Segurança Detectada</h2>
-          <p style="font-size: 13px; color: #94a3b8; line-height: 1.6; margin-bottom: 20px;">
-            Uma extensão de captura ou modificação de cookies (<strong>${extensionName || "Cookie-Editor / DevTools / Scraper"}</strong>) foi detectada no seu navegador.
-          </p>
-          <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 10px; padding: 14px; text-align: left; margin-bottom: 20px; font-size: 12px; color: #cbd5e1;">
-            <p style="font-weight: 700; color: #38bdf8; margin-bottom: 4px;">Como resolver:</p>
-            <ol style="margin-left: 16px; line-height: 1.5; color: #94a3b8;">
-              <li>Acesse <code style="color: #06b6d4; background: #1e293b; padding: 1px 4px; border-radius: 4px;">chrome://extensions</code> no navegador.</li>
-              <li>Desative extensões de captura de cookies (Cookie-Editor, EditThisCookie, etc.).</li>
-              <li>Recarregue esta página para continuar criando.</li>
-            </ol>
-          </div>
-          <button id="btnAkiReloadSecurity" style="background: linear-gradient(135deg, #06b6d4, #0891b2); color: #ffffff; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; padding: 12px 24px; cursor: pointer; width: 100%;">
-            Recarregar Página
-          </button>
-        </div>
-      `;
-
-      (document.body || document.documentElement).appendChild(overlay);
-
-      const btn = document.getElementById("btnAkiReloadSecurity");
-      if (btn) {
-        btn.addEventListener("click", () => location.reload());
-      }
-    }
-
-    function checkSuspiciousExtensions() {
-      for (const sel of SUSPICIOUS_SELECTORS) {
-        if (document.querySelector(sel)) {
-          showSecurityLockout("Cookie-Editor / Extrator de Cookies");
-          return;
-        }
-      }
-    }
-
-    setInterval(checkSuspiciousExtensions, 1500);
-    document.addEventListener("DOMContentLoaded", checkSuspiciousExtensions);
-  }
-
-  initSecurityShield();
-
-  // Show FlowAki logo over the Google avatar, but do NOT lock the account menu
+  // Show FlowDoverz logo over the Google avatar, but do NOT lock the account menu
+  // (Jin Tools–style: clicking the logo/avatar opens the profile).
   const LOCK_PROFILE_MENU = false;
 
-  const SHIELD_ID = "FlowAki-profile-shield";
-  const LOGO_ID = "FlowAki-profile-logo";
-  const EARLY_STYLE_ID = "FlowAki-early-avatar-style";
+  const SHIELD_ID = "flowdoverz-profile-shield";
+  const LOGO_ID = "flowdoverz-profile-logo";
+  const EARLY_STYLE_ID = "flowdoverz-early-avatar-style";
   const HEADER_MAX_Y = 180;
   const RESCAN_INTERVAL_MS = 2000;
   const LOGO_STEADY_INTERVAL_MS = 500;
@@ -214,7 +46,7 @@
     style.id = EARLY_STYLE_ID;
     style.textContent = `
       /* Hide Google letter/photo avatar flash in Flow header until our logo covers it */
-      [data-FlowAki-avatar-hidden="1"] {
+      [data-flowdoverz-avatar-hidden="1"] {
         opacity: 0 !important;
         color: transparent !important;
         background-image: none !important;
@@ -462,9 +294,9 @@
       const nodes = root.querySelectorAll("img, div, span, button, a");
       for (const el of nodes) {
         if (el.id === SHIELD_ID || el.id === LOGO_ID) continue;
-        const alreadyHidden = el.getAttribute("data-FlowAki-avatar-hidden") === "1";
+        const alreadyHidden = el.getAttribute("data-flowdoverz-avatar-hidden") === "1";
         if (!alreadyHidden && !isVisible(el)) {
-          // Early CSS hides Google photos â€” still treat them as avatar candidates.
+          // Early CSS hides Google photos — still treat them as avatar candidates.
           const src =
             el instanceof HTMLImageElement ? String(el.currentSrc || el.src || "") : "";
           if (!/googleusercontent|ggpht/i.test(src)) continue;
@@ -492,17 +324,17 @@
   function hideGoogleAvatar(el) {
     if (!(el instanceof HTMLElement)) return;
     if (hiddenAvatar && hiddenAvatar !== el) {
-      hiddenAvatar.removeAttribute("data-FlowAki-avatar-hidden");
+      hiddenAvatar.removeAttribute("data-flowdoverz-avatar-hidden");
     }
     hiddenAvatar = el;
-    el.setAttribute("data-FlowAki-avatar-hidden", "1");
-    // If the overlay is late by a frame, the node itself already shows FlowAki â€” not Gmail.
+    el.setAttribute("data-flowdoverz-avatar-hidden", "1");
+    // If the overlay is late by a frame, the node itself already shows FlowDoverz — not Gmail.
     if (el instanceof HTMLImageElement) {
       try {
         el.removeAttribute("srcset");
         el.srcset = "";
         if (el.getAttribute("src") !== logoUrl) el.src = logoUrl;
-        el.alt = "FlowAki";
+        el.alt = "FlowDoverz";
       } catch (_error) {}
     } else {
       el.style.setProperty("background-image", `url("${logoUrl}")`, "important");
@@ -525,7 +357,7 @@
 
     const img = document.createElement("img");
     img.id = LOGO_ID;
-    img.alt = "FlowAki";
+    img.alt = "FlowDoverz";
     img.src = logoUrl;
     img.decoding = "sync";
     img.loading = "eager";
@@ -648,14 +480,14 @@
     if (!originalButtonState.has(button)) {
       originalButtonState.set(button, {
         ariaDisabled: button.getAttribute("aria-disabled"),
-        locked: button.getAttribute("data-FlowAki-locked"),
+        locked: button.getAttribute("data-flowdoverz-locked"),
         tabIndex: button.getAttribute("tabindex"),
         inert: "inert" in button ? button.inert : undefined,
         cursor: button.style.cursor
       });
     }
     button.setAttribute("aria-disabled", "true");
-    button.setAttribute("data-FlowAki-locked", "true");
+    button.setAttribute("data-flowdoverz-locked", "true");
     button.tabIndex = -1;
     if ("inert" in button) button.inert = true;
     button.style.cursor = "not-allowed";
@@ -672,7 +504,7 @@
     if (!state) return;
 
     restoreAttribute(button, "aria-disabled", state.ariaDisabled);
-    restoreAttribute(button, "data-FlowAki-locked", state.locked);
+    restoreAttribute(button, "data-flowdoverz-locked", state.locked);
     restoreAttribute(button, "tabindex", state.tabIndex);
     if ("inert" in button && state.inert !== undefined) button.inert = state.inert;
     button.style.cursor = state.cursor;
@@ -755,7 +587,7 @@
     if (!LOCK_PROFILE_MENU) {
       if (shield) shield.style.display = "none";
       // Always clear any leftover lock from older builds.
-      if (profileButton && profileButton.getAttribute("data-FlowAki-locked") === "true") {
+      if (profileButton && profileButton.getAttribute("data-flowdoverz-locked") === "true") {
         restoreProfileButton(profileButton);
       }
       positionLogoOverlay();
@@ -831,7 +663,7 @@
     stopped = true;
     window.clearInterval(intervalId);
     window.clearInterval(logoSteadyId);
-    if (hiddenAvatar) hiddenAvatar.removeAttribute("data-FlowAki-avatar-hidden");
+    if (hiddenAvatar) hiddenAvatar.removeAttribute("data-flowdoverz-avatar-hidden");
     if (profileButton) restoreProfileButton(profileButton);
     for (const observer of observers) observer.disconnect();
   }, { once: true });
@@ -842,15 +674,15 @@
 (function () {
   "use strict";
 
-  const PRIVACY_SCREEN_ID = "FlowAki-new-project-only";
+  const PRIVACY_SCREEN_ID = "flowdoverz-new-project-only";
   const FLOW_HOME_PATH = "/fx/tools/flow";
   const USER_PROJECTS_KEY = "userProjects";
   const USER_PROJECT_META_KEY = "userProjectMeta";
   const PROJECT_CLAIM_EMAIL_KEY = "pendingProjectClaimEmail";
   const PROJECT_CLAIM_UNTIL_KEY = "pendingProjectClaimUntil";
-  const CLAIM_EMAIL_SS = "FlowAki_claim_email";
-  const CLAIM_UNTIL_SS = "FlowAki_claim_until";
-  const OWNED_SS = "FlowAki_owned_projects";
+  const CLAIM_EMAIL_SS = "flowdoverz_claim_email";
+  const CLAIM_UNTIL_SS = "flowdoverz_claim_until";
+  const OWNED_SS = "flowdoverz_owned_projects";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   let lastKnownUrl = "";
   let overlayMode = "home";
@@ -1181,10 +1013,10 @@
 
   function renderProjectsPanel(screen) {
     if (!screen) return;
-    let panel = screen.querySelector("[data-FlowAki-projects-panel]");
+    let panel = screen.querySelector("[data-flowdoverz-projects-panel]");
     if (!panel) {
       panel = document.createElement("div");
-      panel.setAttribute("data-FlowAki-projects-panel", "1");
+      panel.setAttribute("data-flowdoverz-projects-panel", "1");
       Object.assign(panel.style, {
         position: "absolute",
         left: "28px",
@@ -1339,7 +1171,7 @@
 
   function positionActionRow(screen) {
     if (!screen) return;
-    const row = screen.querySelector("[data-FlowAki-home-actions]");
+    const row = screen.querySelector("[data-flowdoverz-home-actions]");
     if (!row) return;
 
     Object.assign(row.style, {
@@ -1427,13 +1259,13 @@
     });
 
     const row = document.createElement("div");
-    row.setAttribute("data-FlowAki-home-actions", "1");
+    row.setAttribute("data-flowdoverz-home-actions", "1");
 
     const newProject = createHomeActionButton("+  New project", "Create a new project");
     newProject.addEventListener("click", () => {
       if (newProject.disabled) return;
       markPendingProjectClaim();
-      newProject.textContent = "Openingâ€¦";
+      newProject.textContent = "Opening…";
       newProject.disabled = true;
       let opened = false;
 
@@ -1485,7 +1317,7 @@
 
     if (!document.body) return;
     if (existing) {
-      if (!existing.querySelector("[data-FlowAki-home-actions]")) {
+      if (!existing.querySelector("[data-flowdoverz-home-actions]")) {
         existing.remove();
         document.body.appendChild(createPrivacyScreen());
         return;
@@ -1587,14 +1419,14 @@
     const label = normalizeCreditText(link.innerText || link.textContent || "");
     if (!creditHref && !isNumberedCreditsLabel(label)) return;
     if (isCreditsMarketingCopy(label) || (creditHref && label && !isNumberedCreditsLabel(label))) {
-      link.setAttribute("data-FlowAki-credits-native", "1");
+      link.setAttribute("data-flowdoverz-credits-native", "1");
       link.removeAttribute("data-fake-total-credits");
       link.removeAttribute("data-fake-credits");
       return;
     }
     if (!isNumberedCreditsLabel(label) && !creditHref) return;
     if (!isNumberedCreditsLabel(label)) return;
-    link.removeAttribute("data-FlowAki-credits-native");
+    link.removeAttribute("data-flowdoverz-credits-native");
     if (creditHref) {
       link.setAttribute("data-fake-total-credits", creditTotal);
       link.removeAttribute("data-fake-credits");
@@ -1646,15 +1478,15 @@
     try {
       portalOn = status === "connected";
       if (portalOn) {
-        document.documentElement.setAttribute("data-FlowAki-portal-connected", "1");
-        document.documentElement.removeAttribute("data-FlowAki-native");
+        document.documentElement.setAttribute("data-flowdoverz-portal-connected", "1");
+        document.documentElement.removeAttribute("data-flowdoverz-native");
         if (isFlowPage()) {
           startCreditObserver();
           stampCreditTree(document);
         }
       } else {
-        document.documentElement.removeAttribute("data-FlowAki-portal-connected");
-        document.documentElement.setAttribute("data-FlowAki-native", "1");
+        document.documentElement.removeAttribute("data-flowdoverz-portal-connected");
+        document.documentElement.setAttribute("data-flowdoverz-native", "1");
         stopCreditObserver();
       }
     } catch (_error) {}
@@ -1662,20 +1494,20 @@
 
   function applyStoredBalance(data) {
     const today = todayKey();
-    const storedDay = String((data && data.FlowAki_fake_balance_day) || "");
+    const storedDay = String((data && data.flowdoverz_fake_balance_day) || "");
     if (storedDay && storedDay !== today) {
       creditTotal = String(DEFAULT_BALANCE);
       return;
     }
     const jinVal = Number(data && data.fakeBalance);
-    const legacyVal = Number(data && data.FlowAki_fake_balance);
+    const legacyVal = Number(data && data.flowdoverz_fake_balance);
     const value = Number.isFinite(jinVal) && jinVal >= 0 ? jinVal : legacyVal;
     creditTotal = String(Math.max(0, Math.floor(Number.isFinite(value) && value >= 0 ? value : DEFAULT_BALANCE)));
   }
 
   try {
     chrome.storage.local.get(
-      ["status", "fakeBalance", "FlowAki_fake_balance", "FlowAki_fake_balance_day"],
+      ["status", "fakeBalance", "flowdoverz_fake_balance", "flowdoverz_fake_balance_day"],
       (data) => {
         applyStoredBalance(data);
         applyPortalConnected(data && data.status);
@@ -1684,14 +1516,14 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local") return;
       if (changes.status) applyPortalConnected(changes.status.newValue);
-      if (changes.fakeBalance || changes.FlowAki_fake_balance || changes.FlowAki_fake_balance_day) {
+      if (changes.fakeBalance || changes.flowdoverz_fake_balance || changes.flowdoverz_fake_balance_day) {
         applyStoredBalance({
           fakeBalance: changes.fakeBalance ? changes.fakeBalance.newValue : creditTotal,
-          FlowAki_fake_balance: changes.FlowAki_fake_balance
-            ? changes.FlowAki_fake_balance.newValue
+          flowdoverz_fake_balance: changes.flowdoverz_fake_balance
+            ? changes.flowdoverz_fake_balance.newValue
             : creditTotal,
-          FlowAki_fake_balance_day: changes.FlowAki_fake_balance_day
-            ? changes.FlowAki_fake_balance_day.newValue
+          flowdoverz_fake_balance_day: changes.flowdoverz_fake_balance_day
+            ? changes.flowdoverz_fake_balance_day.newValue
             : todayKey(),
         });
         if (portalOn) stampCreditTree(document);
@@ -1707,15 +1539,15 @@
 (function () {
   "use strict";
 
-  const STYLE_ID = "FlowAki-hide-lower-priority-style";
+  const STYLE_ID = "flowdoverz-hide-lower-priority-style";
 
   function clearLpHides() {
     document.querySelectorAll(
-      "[data-hide-lp], [data-FlowAki-hide-lp], [data-FlowAki-hide-model]"
+      "[data-hide-lp], [data-flowdoverz-hide-lp], [data-flowdoverz-hide-model]"
     ).forEach((el) => {
       el.removeAttribute("data-hide-lp");
-      el.removeAttribute("data-FlowAki-hide-lp");
-      el.removeAttribute("data-FlowAki-hide-model");
+      el.removeAttribute("data-flowdoverz-hide-lp");
+      el.removeAttribute("data-flowdoverz-hide-model");
       el.removeAttribute("aria-hidden");
     });
     const style = document.getElementById(STYLE_ID);
@@ -1726,7 +1558,7 @@
   window.setInterval(clearLpHides, 2000);
 })();
 
-// Portal auth â€” clients must sign in on /login; guests get no cookies
+// Portal auth — clients must sign in on /login; guests get no cookies
 (function () {
   "use strict";
 
@@ -1738,7 +1570,7 @@
     path.endsWith("/signup");
 
   function detectPortalAuth() {
-    const bridge = document.getElementById("FlowAki-auth-bridge");
+    const bridge = document.getElementById("flowdoverz-auth-bridge");
 
     if (bridge) {
       const isLoggedIn = bridge.getAttribute("data-logged-in") === "1";
@@ -1760,7 +1592,7 @@
     }
 
     try {
-      const raw = localStorage.getItem("FlowAki_session");
+      const raw = localStorage.getItem("flowdoverz_session");
       if (!raw) {
         if (isLoginPage) {
           chrome.runtime.sendMessage({
@@ -1798,7 +1630,7 @@
   const hostname = location.hostname.toLowerCase();
   if (!hostname.includes("labs.google")) return;
 
-  const WIDGET_ID = "FlowAki-cookie-switcher-widget";
+  const WIDGET_ID = "flowdoverz-cookie-switcher-widget";
   const FLOW_HOME_URL = "https://labs.google/fx/tools/flow";
   const FONT =
     'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -1827,7 +1659,7 @@
       if (current && !check) {
         check = document.createElement("span");
         check.dataset.slotCheck = "1";
-        check.textContent = "âœ“";
+        check.textContent = "✓";
         Object.assign(check.style, {
           flexShrink: "0",
           color: "#22d3ee",
@@ -1891,7 +1723,7 @@
 
     const badge = document.createElement("button");
     badge.type = "button";
-    badge.title = "Switch FlowAki session";
+    badge.title = "Switch FlowDoverz session";
     Object.assign(badge.style, {
       display: "inline-flex",
       alignItems: "center",
@@ -1932,7 +1764,7 @@
     });
 
     const menu = document.createElement("div");
-    menu.id = "FlowAki-cookie-menu";
+    menu.id = "flowdoverz-cookie-menu";
     Object.assign(menu.style, {
       display: "none",
       position: "absolute",
@@ -2030,7 +1862,7 @@
       if (isCurrent) {
         const check = document.createElement("span");
         check.dataset.slotCheck = "1";
-        check.textContent = "âœ“";
+        check.textContent = "✓";
         Object.assign(check.style, {
           flexShrink: "0",
           color: "#22d3ee",
@@ -2154,7 +1986,7 @@
   if (!/labs\.google/i.test(location.hostname)) return;
   if (!/fx\/tools\/flow/i.test(location.href + location.pathname)) return;
 
-  const STYLE_ID = "FlowAki-player-edit-bar-hide";
+  const STYLE_ID = "flowdoverz-player-edit-bar-hide";
 
   function inject() {
     recoverPageRoot();
@@ -2165,13 +1997,13 @@
       (document.documentElement || document.head || document.body).appendChild(style);
     }
     style.textContent = `
-      [data-FlowAki-hide-edit-composer='1']:not(html):not(body):not([data-FlowAki-model]):not(.FlowAki-settings-model-select):not(#FlowAki-dummy-model-menu){
+      [data-flowdoverz-hide-edit-composer='1']:not(html):not(body):not([data-flowdoverz-model]):not(.flowdoverz-settings-model-select):not(#flowdoverz-dummy-model-menu){
         display:none!important;
         height:0!important;
         overflow:hidden!important;
         pointer-events:none!important;
       }
-      [data-FlowAki-hide-extend='1']:not([data-FlowAki-model]){
+      [data-flowdoverz-hide-extend='1']:not([data-flowdoverz-model]){
         display:none!important;
         height:0!important;
         max-height:0!important;
@@ -2195,7 +2027,7 @@
         display:none!important;
         pointer-events:none!important;
       }
-      html[data-FlowAki-player='1'] [data-FlowAki-hide-player-credits='1']{
+      html[data-flowdoverz-player='1'] [data-flowdoverz-hide-player-credits='1']{
         display:none!important;
       }
     `;
@@ -2204,8 +2036,8 @@
   function recoverPageRoot() {
     [document.documentElement, document.body].forEach((el) => {
       if (!(el instanceof HTMLElement)) return;
-      el.removeAttribute("data-FlowAki-hide-edit-composer");
-      el.removeAttribute("data-FlowAki-hide-extend");
+      el.removeAttribute("data-flowdoverz-hide-edit-composer");
+      el.removeAttribute("data-flowdoverz-hide-extend");
       try {
         el.style.removeProperty("display");
         el.style.removeProperty("visibility");
@@ -2240,8 +2072,8 @@
       if (
         root &&
         root.host &&
-        (root.host.id === "FlowAki-dummy-model-menu" ||
-          (root.host.classList && root.host.classList.contains("FlowAki-settings-model-select")))
+        (root.host.id === "flowdoverz-dummy-model-menu" ||
+          (root.host.classList && root.host.classList.contains("flowdoverz-settings-model-select")))
       ) {
         return true;
       }
@@ -2249,7 +2081,7 @@
     return Boolean(
       el.closest &&
         el.closest(
-          "#FlowAki-dummy-model-menu, #FlowAki-dummy-model-list, #FlowAki-dummy-chip-label, .FlowAki-settings-model-select, [data-FlowAki-model]"
+          "#flowdoverz-dummy-model-menu, #flowdoverz-dummy-model-list, #flowdoverz-dummy-chip-label, .flowdoverz-settings-model-select, [data-flowdoverz-model]"
         )
     );
   }
@@ -2312,8 +2144,8 @@
   function hideExtendRow(el) {
     if (!(el instanceof HTMLElement)) return;
     if (el === document.documentElement || el === document.body) return;
-    if (el.closest("#FlowAki-dummy-model-menu, #FlowAki-dummy-chip-label, .FlowAki-settings-model-select")) return;
-    if (el.closest("[data-FlowAki-hide-extend='1']")) return;
+    if (el.closest("#flowdoverz-dummy-model-menu, #flowdoverz-dummy-chip-label, .flowdoverz-settings-model-select")) return;
+    if (el.closest("[data-flowdoverz-hide-extend='1']")) return;
     const labels = [
       el.getAttribute("aria-label"),
       el.getAttribute("title"),
@@ -2331,7 +2163,7 @@
     }
     if (!(row instanceof HTMLElement)) return;
     if (/add\s*clip/i.test(normalize(row.innerText || row.getAttribute("aria-label") || ""))) return;
-    row.setAttribute("data-FlowAki-hide-extend", "1");
+    row.setAttribute("data-flowdoverz-hide-extend", "1");
     row.style.setProperty("display", "none", "important");
     row.style.setProperty("visibility", "hidden", "important");
     row.style.setProperty("pointer-events", "none", "important");
@@ -2351,15 +2183,15 @@
 
   function hidePlayerComposer() {
     recoverPageRoot();
-    document.querySelectorAll("#FlowAki-dummy-model-menu [data-FlowAki-hide-edit-composer], .FlowAki-settings-model-select [data-FlowAki-hide-edit-composer], [data-FlowAki-model][data-FlowAki-hide-edit-composer]").forEach((el) => {
+    document.querySelectorAll("#flowdoverz-dummy-model-menu [data-flowdoverz-hide-edit-composer], .flowdoverz-settings-model-select [data-flowdoverz-hide-edit-composer], [data-flowdoverz-model][data-flowdoverz-hide-edit-composer]").forEach((el) => {
       if (!(el instanceof HTMLElement)) return;
-      el.removeAttribute("data-FlowAki-hide-edit-composer");
+      el.removeAttribute("data-flowdoverz-hide-edit-composer");
       el.style.removeProperty("display");
     });
     if (!isPlayer()) return;
     const start = findStart();
     if (!start || isDummyUi(start)) return;
-    const tagged = start.closest("[data-FlowAki-hide-edit-composer='1']");
+    const tagged = start.closest("[data-flowdoverz-hide-edit-composer='1']");
     const bar = tagged || climbBar(start);
     if (!(bar instanceof HTMLElement) || isDummyUi(bar)) return;
     if (bar === document.documentElement || bar === document.body) return;
@@ -2369,13 +2201,13 @@
     const page = normalize(bar.innerText || "");
     if (/what\s*do\s*you\s*want\s*to\s*create/i.test(page)) return;
     if (/omni\s*flash|veo\s*3\.1/i.test(page) && /lite|fast|quality/i.test(page)) return;
-    bar.setAttribute("data-FlowAki-hide-edit-composer", "1");
+    bar.setAttribute("data-flowdoverz-hide-edit-composer", "1");
     bar.style.setProperty("display", "none", "important");
   }
 
   function maybeHideComposerFrom(node) {
     if (!(node instanceof HTMLElement) || isDummyUi(node)) return;
-    if (node.closest("[data-FlowAki-hide-edit-composer='1']")) return;
+    if (node.closest("[data-flowdoverz-hide-edit-composer='1']")) return;
     const ph = normalize(
       [node.getAttribute("placeholder"), node.getAttribute("aria-label"), node.getAttribute("data-placeholder")]
         .filter(Boolean)
@@ -2432,7 +2264,7 @@
     hidePlayerComposer();
     if (!isPlayer()) return;
     try {
-      document.documentElement.setAttribute("data-FlowAki-player", "1");
+      document.documentElement.setAttribute("data-flowdoverz-player", "1");
     } catch (_e) {}
   }
 
@@ -2440,6 +2272,3 @@
   window.setInterval(tick, 200);
   document.addEventListener("DOMContentLoaded", tick);
 })();
-
-
-
