@@ -76,6 +76,12 @@ function DashboardPage({ email }: { email: string | undefined }) {
   const sessions = sessionsQuery2.data ?? [];
 
   useEffect(() => {
+    if (sessions.length > 0 && (slot === "C1" || !sessions.find(s => s.id === slot))) {
+      setSlot(sessions[0].id);
+    }
+  }, [sessions, slot]);
+
+  useEffect(() => {
     if (!isMounted) return;
     getPayloadFn()
       .then((rows) => {
@@ -296,8 +302,8 @@ function DashboardPage({ email }: { email: string | undefined }) {
                   <option value="C1">Nenhuma conta salva (Usar C1 por padrão)</option>
                 ) : (
                   sessions.map((s, index) => (
-                    <option key={s.id} value={`C${index + 1}`}>
-                      {s.accountName} (Slot C{index + 1})
+                    <option key={s.id} value={s.id}>
+                      {s.accountName}
                     </option>
                   ))
                 )}
