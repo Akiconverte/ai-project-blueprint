@@ -1,5 +1,5 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/admin/users/toggle-block")({
   POST: async ({ request }) => {
@@ -7,7 +7,7 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/toggle-block")({
       const body = await request.json();
       const { id, is_active } = body;
 
-      const { data, error } = await supabase
+      const { data, error } = await supabaseAdmin
         .from("client_users")
         .update({ is_active })
         .eq("id", id)

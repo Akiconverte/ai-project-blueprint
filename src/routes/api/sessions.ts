@@ -1,10 +1,10 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/sessions")({
   GET: async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await supabaseAdmin
         .from("automation_sessions")
         .select("id, account_name, target_url, csrf_token, callback_url, session_token, status, created_at, updated_at")
         .is("deleted_at", null)
@@ -37,12 +37,9 @@ export const APIRoute = createAPIFileRoute("/api/sessions")({
       const csrfToken = (body.csrfToken || body.csrf_token || "").trim();
       const callbackUrl = (body.callbackUrl || body.callback_url || "https%3A%2F%2Flabs.google%2Ffx%2Fpt%2Ftools%2Fflow").trim();
       const sessionToken = (body.sessionToken || body.session_token || "").trim();
-      const isActive = body.isActive !== undefined ? body.isActive : true;
-
       const payload: Record<string, any> = {
         account_name: accountName,
         target_url: targetUrl,
-        is_active: isActive,
         status: "active",
         updated_at: new Date().toISOString(),
       };
@@ -55,7 +52,7 @@ export const APIRoute = createAPIFileRoute("/api/sessions")({
 
       if (body.id) {
         // Atualização de conta existente
-        const { data, error } = await supabase
+        const { data, error } = await supabaseAdmin
           .from("automation_sessions")
           .update(payload)
           .eq("id", body.id)
@@ -71,7 +68,7 @@ export const APIRoute = createAPIFileRoute("/api/sessions")({
         resultData = data;
       } else {
         // Inserção de nova conta
-        const { data, error } = await supabase
+        const { data, error } = await supabaseAdmin
           .from("automation_sessions")
           .insert(payload)
           .select()

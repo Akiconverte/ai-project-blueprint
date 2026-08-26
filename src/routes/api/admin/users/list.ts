@@ -1,10 +1,10 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/admin/users/list")({
   GET: async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await supabaseAdmin
         .from("client_users")
         .select("*")
         .order("created_at", { ascending: false });

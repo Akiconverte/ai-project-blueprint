@@ -107,50 +107,16 @@ function AccountsPage({ email }: { email: string | undefined }) {
 
   const upsertMutation = useMutation({
     mutationFn: async (input: SessionUpsertInput) => {
-      // 1. Tenta salvar via endpoint de API
-      try {
-        const res = await fetch("/api/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.success) {
-            return data.session;
-          }
-        }
-      } catch (_e) {}
-
-      // 2. Fallback direto via Supabase client
-      const payload: Record<string, any> = {
-        account_name: (input.accountName || "Conta Ultra").trim(),
-        target_url: (input.targetUrl || "https://labs.google/fx/tools/flow").trim(),
-        status: "active",
-        updated_at: new Date().toISOString(),
-      };
-      if (input.csrfToken) payload.csrf_token = input.csrfToken.trim();
-      if (input.callbackUrl) payload.callback_url = input.callbackUrl.trim();
-      if (input.sessionToken) payload.session_token = input.sessionToken.trim();
-
-      if (input.id) {
-        const { data, error } = await supabase
-          .from("automation_sessions")
-          .update(payload)
-          .eq("id", input.id)
-          .select()
-          .single();
-        if (error) throw new Error(error.message);
-        return data;
-      } else {
-        const { data, error } = await supabase
-          .from("automation_sessions")
-          .insert(payload)
-          .select()
-          .single();
-        if (error) throw new Error(error.message);
-        return data;
+      const res = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Falha ao salvar conta no Supabase.");
       }
+      return data.session;
     },
     onSuccess: () => {
       toast.success(editing ? "Cookies atualizados no Supabase." : "Conta criada com sucesso no Supabase.");
@@ -159,7 +125,6 @@ function AccountsPage({ email }: { email: string | undefined }) {
       void queryClient.invalidateQueries({ queryKey: ["sessions"] });
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Falha ao salvar a conta no banco de dados."),
   });
 
   const deleteMutation = useMutation({

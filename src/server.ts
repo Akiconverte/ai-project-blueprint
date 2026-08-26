@@ -486,7 +486,7 @@ export default {
               csrf_token: body.csrfToken || body.csrf_token || "",
               callback_url: body.callbackUrl || body.callback_url || "",
               session_token: body.sessionToken || body.session_token || "",
-              is_active: body.isActive !== undefined ? body.isActive : true,
+              status: "active",
             };
 
             let resp;

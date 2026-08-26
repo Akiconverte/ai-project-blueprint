@@ -1,5 +1,5 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/admin/users/delete")({
   POST: async ({ request }) => {
@@ -7,7 +7,7 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/delete")({
       const body = await request.json();
       const { id } = body;
 
-      const { error } = await supabase
+      const { error } = await supabaseAdmin
         .from("client_users")
         .delete()
         .eq("id", id);

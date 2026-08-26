@@ -1,5 +1,5 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/admin/users/create")({
   POST: async ({ request }) => {
@@ -25,15 +25,16 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/create")({
 
       // 1. Tenta criar usuário no Supabase Auth
       try {
-        await supabase.auth.signUp({
+        await supabaseAdmin.auth.admin.createUser({
           email: email.toLowerCase().trim(),
           password: password || "123456",
-          options: { data: { name } },
+          user_metadata: { name },
+          email_confirm: true,
         });
       } catch (_authErr) {}
 
       // 2. Upsert na tabela client_users
-      const { data: existing } = await supabase
+      const { data: existing } = await supabaseAdmin
         .from("client_users")
         .select("id")
         .eq("email", email.toLowerCase().trim())
@@ -41,7 +42,7 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/create")({
 
       let result;
       if (existing) {
-        const { data, error } = await supabase
+        const { data, error } = await supabaseAdmin
           .from("client_users")
           .update({
             name,
@@ -57,7 +58,7 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/create")({
         if (error) throw error;
         result = data;
       } else {
-        const { data, error } = await supabase
+        const { data, error } = await supabaseAdmin
           .from("client_users")
           .insert({
             name,

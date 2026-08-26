@@ -1,5 +1,5 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/sync")({
   GET: async ({ request }) => {
@@ -34,7 +34,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
     if (!isAdminUser) {
       let foundUser = false;
       try {
-        const { data: userRecords } = await supabase
+        const { data: userRecords } = await supabaseAdmin
           .from("client_users")
           .select("*")
           .eq("email", clientEmail);
@@ -99,7 +99,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
     }
 
     // 3. Busca sessões ativas do Google Flow
-    const { data: rows, error } = await supabase
+    const { data: rows, error } = await supabaseAdmin
       .from("automation_sessions")
       .select("id, account_name, csrf_token, callback_url, session_token")
       .is("deleted_at", null)

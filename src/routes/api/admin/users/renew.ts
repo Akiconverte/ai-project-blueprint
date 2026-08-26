@@ -1,5 +1,5 @@
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/lib/supabase-server";
 
 export const APIRoute = createAPIFileRoute("/api/admin/users/renew")({
   POST: async ({ request }) => {
@@ -13,7 +13,7 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/renew")({
       else if (unit === "days") durationMs = Number(value) * 86400 * 1000;
       else if (unit === "months") durationMs = Number(value) * 30 * 86400 * 1000;
 
-      const { data: user, error: fetchErr } = await supabase
+      const { data: user, error: fetchErr } = await supabaseAdmin
         .from("client_users")
         .select("*")
         .eq("id", id)
@@ -34,7 +34,7 @@ export const APIRoute = createAPIFileRoute("/api/admin/users/renew")({
 
       const nextExpiresAt = new Date(baseTime + durationMs).toISOString();
 
-      const { data: updated, error: updateErr } = await supabase
+      const { data: updated, error: updateErr } = await supabaseAdmin
         .from("client_users")
         .update({ expires_at: nextExpiresAt, is_active: true })
         .eq("id", id)
