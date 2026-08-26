@@ -626,23 +626,7 @@ export default {
         try {
           if (!clientEmail) throw new Error("No email provided");
 
-          let authUserId = null;
-          try {
-            const listResp = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=50`, {
-              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-            });
-            const listData = await listResp.json();
-            if (listData && listData.users) {
-              const u = listData.users.find((u: any) => u.email?.toLowerCase() === clientEmail.toLowerCase());
-              if (u) authUserId = u.id;
-            }
-          } catch (e) {}
-
           let fetchUrl = `${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`;
-
-          if (authUserId && !isAdminUser) {
-            fetchUrl += `&user_id=eq.${authUserId}`;
-          }
 
           const sResp = await fetch(fetchUrl, {
             headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
