@@ -56,9 +56,21 @@ function DashboardPage({ email }: { email: string | undefined }) {
     setIsMounted(true);
   }, []);
 
-  const sessionsQuery2 = useQuery<SessionSummary[]>({
+  const sessionsQuery2 = useQuery<any[]>({
     queryKey: ["sessions"],
-    queryFn: () => listFn(),
+    queryFn: async () => {
+      const res = await fetch("/api/sessions").catch(() => null);
+      if (res && res.ok) {
+        const d = await res.json();
+        if (d.sessions && Array.isArray(d.sessions)) {
+          return d.sessions.map((row: any) => ({
+            id: row.id,
+            accountName: row.account_name,
+          }));
+        }
+      }
+      return listFn();
+    },
     enabled: isMounted,
   });
   const sessions = sessionsQuery2.data ?? [];
