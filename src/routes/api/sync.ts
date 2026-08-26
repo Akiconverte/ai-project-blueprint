@@ -186,12 +186,14 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       }
     }
 
-    // 5. Lista limpa e opaca de slots (sem vazar dados sensíveis)
+    // 5. Lista de slots opacos baseados em UUIDs imutáveis
     const availableSlots = rows.map((session, i) => ({
       id: session.id,
       key: `C${i + 1}`,
-      name: `Session ${i + 1}`,
+      name: session.account_name || `Session ${i + 1}`,
       label: session.account_name || `Session ${i + 1}`,
+      has_cookies: Boolean(session.session_token),
+      health: session.status || "live",
     }));
 
     return new Response(
