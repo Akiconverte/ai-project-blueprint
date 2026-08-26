@@ -64,7 +64,20 @@ document.addEventListener("DOMContentLoaded", () => {
       authenticatedSection.style.display = "block";
 
       const slot = res.activeSlot || "C1";
-      sessionSelect.value = slot;
+
+      // Renderiza dinamicamente apenas os slots que realmente existem no banco
+      if (Array.isArray(res.available_slots) && res.available_slots.length > 0) {
+        sessionSelect.innerHTML = "";
+        res.available_slots.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.key;
+          opt.textContent = s.name || `${s.key} - Conta Ultra`;
+          sessionSelect.appendChild(opt);
+        });
+        sessionSelect.value = slot;
+      } else {
+        sessionSelect.value = slot;
+      }
 
       statusTitle.textContent = "Connected";
       statusSlot.textContent = `Connected · ${slot}`;

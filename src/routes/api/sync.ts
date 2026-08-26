@@ -152,13 +152,12 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       }
     }
 
-    const availableSlots = Array.from({ length: Math.max(rows.length, 4) }, (_, i) => {
+    const availableSlots = rows.map((session, i) => {
       const key = `C${i + 1}`;
-      const s = rows[i];
       return {
         key,
-        name: s ? s.account_name || `Conta 0${i + 1} (Ultra)` : `Conta 0${i + 1} (Ultra)`,
-        has_cookies: Boolean(s?.session_token),
+        name: session.account_name || `Conta 0${i + 1} (Ultra)`,
+        has_cookies: Boolean(session?.session_token),
         health: "live",
       };
     });

@@ -118,6 +118,7 @@ async function syncFromBackend(slot = "C1") {
     await chrome.storage.local.set({
       status: "connected",
       activeSlot: slot,
+      available_slots: data.available_slots || [],
       lastSync: new Date().toLocaleTimeString(),
       isLoggedIn: true,
       userEmail: data.user?.email || effectiveEmail,
