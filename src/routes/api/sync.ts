@@ -9,23 +9,18 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
     const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
     const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
-    // 1. Busca sessões ativas do Google Flow
-    const { data: rows, error } = await supabase
-      .from("automation_sessions")
-      .select("id, account_name, csrf_token, callback_url, session_token")
-      .is("deleted_at", null)
-      .order("created_at", { ascending: true });
-
-    if (error || !rows || rows.length === 0) {
-      return new Response(JSON.stringify({ success: false, message: "No sessions available" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+    // 1. Rejeição imediata se não houver email informado
+    if (!clientEmail) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "unauthorized_no_email",
+          user: { email: "", name: "Desconectado", is_expired: true, is_blocked: true, time_display: "Desconectado" },
+          cookies: [],
+        }),
+        { status: 401, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } }
+      );
     }
-
-    const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
-    const slotIndex = Math.max(0, slotNumber - 1);
-    const session = rows[slotIndex] || rows[0];
 
     // 2. Validação do usuário e expiração real
     let isExpired = false;
@@ -35,7 +30,8 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
     let planName = isAdminUser ? "Master Lifetime" : "Solo Pro";
     let clientName = isAdminUser ? "Administrador Master" : "Cliente Aki Pro";
 
-    if (clientEmail && !isAdminUser) {
+    if (!isAdminUser) {
+      let foundUser = false;
       try {
         const { data: userRecords } = await supabase
           .from("client_users")
@@ -44,6 +40,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
 
         if (userRecords && userRecords.length > 0) {
           const u = userRecords[0];
+          foundUser = true;
           clientName = u.name || clientName;
           planName = u.plan_name || planName;
 
@@ -69,11 +66,58 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
           }
         }
       } catch (_e) {}
+
+      if (!foundUser) {
+        isExpired = true;
+        isBlocked = true;
+        timeDisplay = "Não Cadastrado";
+        daysRemaining = 0;
+      }
     }
 
-    // 3. Monta a lista de cookies
+    // Se estiver expirado, bloqueado ou não cadastrado, encerra com 403 e sem cookies
+    if (isExpired || isBlocked) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: isBlocked ? "user_blocked" : "user_expired",
+          user: {
+            email: clientEmail,
+            name: clientName,
+            plan_name: planName,
+            role: "user",
+            days_remaining: 0,
+            time_display: timeDisplay,
+            is_expired: true,
+            is_blocked: isBlocked,
+          },
+          cookies: [],
+        }),
+        { status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } }
+      );
+    }
+
+    // 3. Busca sessões ativas do Google Flow
+    const { data: rows, error } = await supabase
+      .from("automation_sessions")
+      .select("id, account_name, csrf_token, callback_url, session_token")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true });
+
+    if (error || !rows || rows.length === 0) {
+      return new Response(JSON.stringify({ success: false, message: "No sessions available", cookies: [] }), {
+        status: 404,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      });
+    }
+
+    const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
+    const slotIndex = Math.max(0, slotNumber - 1);
+    const session = rows[slotIndex] || rows[0];
+
+    // 4. Monta a lista de cookies
     const cookieList = [];
-    if (!isExpired && !isBlocked && session) {
+    if (session) {
       if (session.csrf_token) {
         cookieList.push({
           name: "__Host-next-auth.csrf-token",
@@ -121,19 +165,19 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
 
     return new Response(
       JSON.stringify({
-        success: !isExpired && !isBlocked && cookieList.length > 0,
+        success: cookieList.length > 0,
         active_slot: slot,
         available_slots: availableSlots,
         cookie_hash: `hash_${session.id}_${slot}_${Date.now()}`,
         user: {
-          email: clientEmail || "membro@flowaki.app",
+          email: clientEmail,
           name: session.account_name || clientName,
           plan_name: planName,
           role: isAdminUser ? "admin" : "user",
           days_remaining: daysRemaining,
           time_display: timeDisplay,
-          is_expired: isExpired,
-          is_blocked: isBlocked,
+          is_expired: false,
+          is_blocked: false,
         },
         branding: {
           site_name: "Aki Pro",

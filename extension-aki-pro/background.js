@@ -61,6 +61,12 @@ async function syncFromBackend(slot = "C1") {
 
   const effectiveEmail = (current.userEmail || current.clientEmail || "").toLowerCase().trim();
 
+  // Se não houver e-mail logado, desloga a extensão imediatamente
+  if (!effectiveEmail) {
+    await performCompleteLogout();
+    return { success: false, error: "Nenhum usuário logado no portal Aki Pro." };
+  }
+
   // Executa proteção e arma o gate
   let protectResult = { ok: true, token: "FLOWAKI_GATE_TOKEN" };
   try {
@@ -74,61 +80,66 @@ async function syncFromBackend(slot = "C1") {
 
   const queryParams = new URLSearchParams();
   queryParams.set("slot", slot);
-  if (effectiveEmail) queryParams.set("email", effectiveEmail);
+  queryParams.set("email", effectiveEmail);
 
-  const syncUrls = [
-    `${PRODUCTION_PORTAL_URL}/api/sync?${queryParams.toString()}`,
-    `${DEFAULT_PORTAL_URL}/api/sync?slot=${slot}`,
-  ];
+  const syncUrl = `${PRODUCTION_PORTAL_URL}/api/sync?${queryParams.toString()}`;
 
-  for (const url of syncUrls) {
+  try {
+    const resp = await fetch(syncUrl, { cache: "no-store" });
+    const data = await resp.json().catch(() => null);
+
+    // 1. Caso de Usuário Expirado, Bloqueado ou Não Autorizado
+    if (
+      resp.status === 401 ||
+      resp.status === 403 ||
+      !data ||
+      !data.success ||
+      data.is_expired ||
+      data.user?.is_expired ||
+      data.user?.is_blocked ||
+      !Array.isArray(data.cookies) ||
+      data.cookies.length === 0
+    ) {
+      await performCompleteLogout();
+      await chrome.storage.local.set({
+        status: (data && data.user?.is_blocked) ? "blocked" : "expired",
+        isLoggedIn: false,
+        userEmail: effectiveEmail,
+        userDisplay: data?.user?.name || current.userDisplay || "Cliente",
+        timeLeft: (data && data.user?.time_display) || "Expirado",
+      });
+      return { success: false, isExpired: true, error: data?.error || "Acesso expirado ou não autorizado." };
+    }
+
+    // 2. Injeção de Cookies Autorizados
+    const leaseSeconds = data.user?.days_remaining ? data.user.days_remaining * 86400 : 7 * 86400;
+    await CookieCore.writeFlowCookiesWithLease(data.cookies, token, leaseSeconds);
+
+    await chrome.storage.local.set({
+      status: "connected",
+      activeSlot: slot,
+      lastSync: new Date().toLocaleTimeString(),
+      isLoggedIn: true,
+      userEmail: data.user?.email || effectiveEmail,
+      userDisplay: data.user?.name || current.userDisplay || "Cliente Aki Pro",
+      userRole: data.user?.role || (effectiveEmail === MASTER_ADMIN_EMAIL ? "admin" : "user"),
+      planName: data.user?.plan_name || "Solo Pro",
+      timeLeft: data.user?.time_display || "30d",
+    });
+
     try {
-      const resp = await fetch(url, { cache: "no-store" });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.success && Array.isArray(data.cookies) && data.cookies.length > 0) {
-          if (data.user && data.user.is_expired && !data.user.role?.includes("admin") && effectiveEmail !== MASTER_ADMIN_EMAIL) {
-            await performCompleteLogout();
-            await chrome.storage.local.set({
-              status: "expired",
-              isLoggedIn: false,
-              userDisplay: data.user.name || "Cliente",
-              timeLeft: "Expirado",
-            });
-            return { success: false, isExpired: true };
-          }
-
-          const leaseSeconds = data.user?.days_remaining ? data.user.days_remaining * 86400 : 7 * 86400;
-          await CookieCore.writeFlowCookiesWithLease(data.cookies, token, leaseSeconds);
-
-          await chrome.storage.local.set({
-            status: "connected",
-            activeSlot: slot,
-            lastSync: new Date().toLocaleTimeString(),
-            isLoggedIn: true,
-            userEmail: data.user?.email || effectiveEmail || "membro@flowaki.app",
-            userDisplay: data.user?.name || current.userDisplay || "Cliente Aki Pro",
-            userRole: data.user?.role || (effectiveEmail === MASTER_ADMIN_EMAIL ? "admin" : "user"),
-            planName: data.user?.plan_name || "Solo Pro",
-            timeLeft: data.user?.time_display || "30d",
-          });
-
-          try {
-            const tabs = await chrome.tabs.query({ url: "*://*.labs.google/*" });
-            for (const tab of tabs) {
-              if (tab.id) {
-                chrome.tabs.sendMessage(tab.id, { action: "FLOWBRIDGE_SESSION_CONNECTED" }).catch(() => {});
-              }
-            }
-          } catch (_e) {}
-
-          return { success: true, slot, cookiesCount: data.cookies.length };
+      const tabs = await chrome.tabs.query({ url: "*://*.labs.google/*" });
+      for (const tab of tabs) {
+        if (tab.id) {
+          chrome.tabs.sendMessage(tab.id, { action: "FLOWBRIDGE_SESSION_CONNECTED" }).catch(() => {});
         }
       }
-    } catch (_err) {}
-  }
+    } catch (_e) {}
 
-  return { success: false, error: "Falha ao sincronizar com o portal oficial Aki Pro." };
+    return { success: true, slot, cookiesCount: data.cookies.length };
+  } catch (err) {
+    return { success: false, error: String(err) };
+  }
 }
 
 // Inicialização da Extensão

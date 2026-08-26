@@ -605,7 +605,21 @@ export default {
         let isBlocked = false;
         let daysRemaining = isAdminUser ? 3650 : 30;
 
-        if (clientEmail && !isAdminUser) {
+        // Validação Estrita de Autenticação
+        if (!clientEmail) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "unauthorized_no_email",
+              user: { email: "", name: "Desconectado", is_expired: true, is_blocked: true, time_display: "Desconectado" },
+              cookies: []
+            }),
+            { status: 401, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+          );
+        }
+
+        if (!isAdminUser) {
+          let foundUser = false;
           try {
             const uResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=*`, {
               headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
@@ -613,6 +627,7 @@ export default {
             const uData = await uResp.json();
             if (Array.isArray(uData) && uData.length > 0) {
               const u = uData[0];
+              foundUser = true;
               clientName = u.name || clientName;
               planName = u.plan_name || planName;
 
@@ -638,9 +653,37 @@ export default {
               }
             }
           } catch (_e) {}
+
+          if (!foundUser) {
+            isExpired = true;
+            isBlocked = true;
+            timeDisplay = "Não Cadastrado";
+            daysRemaining = 0;
+          }
         }
 
-        const deliveredCookies = (isExpired || isBlocked) ? [] : dbCookies;
+        if (isExpired || isBlocked) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: isBlocked ? "user_blocked" : "user_expired",
+              user: {
+                email: clientEmail,
+                name: clientName,
+                plan_name: planName,
+                role: "user",
+                days_remaining: 0,
+                time_display: timeDisplay,
+                is_expired: true,
+                is_blocked: isBlocked,
+              },
+              cookies: []
+            }),
+            { status: 403, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+          );
+        }
+
+        const deliveredCookies = dbCookies;
 
         const availableSlots = Array.from({ length: Math.max(rows.length, 4) }, (_, i) => {
           const key = `C${i + 1}`;
