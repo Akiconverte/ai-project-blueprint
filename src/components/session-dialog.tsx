@@ -143,27 +143,54 @@ export function SessionDialog({
               <Textarea
                 id="jsonImport"
                 onChange={(event) => {
+                  const val = event.target.value;
+                  if (!val || !val.trim()) return;
+
+                  let csrfToken = "";
+                  let callbackUrl = "";
+                  let sessionToken = "";
+
+                  // 1. Tenta parsear como JSON
                   try {
-                    const parsed = JSON.parse(event.target.value);
-                    if (Array.isArray(parsed)) {
-                      const newForm = { ...form };
-                      let imported = 0;
-                      parsed.forEach((c) => {
-                        if (c.name === "__Host-next-auth.csrf-token") { newForm.csrfToken = c.value; imported++; }
-                        if (c.name === "__Secure-next-auth.callback-url") { newForm.callbackUrl = c.value; imported++; }
-                        if (c.name === "__Secure-next-auth.session-token") { newForm.sessionToken = c.value; imported++; }
-                      });
-                      if (imported > 0) {
-                        setForm(newForm);
-                        event.target.value = "";
+                    const parsed = JSON.parse(val);
+                    const list = Array.isArray(parsed) ? parsed : [parsed];
+                    list.forEach((c: any) => {
+                      const name = String(c.name || c.key || "").toLowerCase();
+                      const v = String(c.value || c.val || "").trim();
+                      if (name.includes("csrf")) csrfToken = v;
+                      if (name.includes("callback")) callbackUrl = v;
+                      if (name.includes("session")) sessionToken = v;
+                    });
+                  } catch (_e) {}
+
+                  // 2. Fallback para chave=valor (Set-Cookie / Header)
+                  if (!csrfToken && !sessionToken) {
+                    const parts = val.split(/;|\n/);
+                    parts.forEach((p) => {
+                      const eqIdx = p.indexOf("=");
+                      if (eqIdx > 0) {
+                        const name = p.slice(0, eqIdx).trim().toLowerCase();
+                        const v = p.slice(eqIdx + 1).trim();
+                        if (name.includes("csrf")) csrfToken = v;
+                        if (name.includes("callback")) callbackUrl = v;
+                        if (name.includes("session")) sessionToken = v;
                       }
-                    }
-                  } catch (e) {
-                    // ignore parse errors while typing
+                    });
+                  }
+
+                  if (csrfToken || callbackUrl || sessionToken) {
+                    setForm((prev) => ({
+                      ...prev,
+                      ...(csrfToken ? { csrfToken } : {}),
+                      ...(callbackUrl ? { callbackUrl } : {}),
+                      ...(sessionToken ? { sessionToken } : {}),
+                    }));
+                    toast.success("Cookies extraídos e preenchidos automaticamente!");
+                    event.target.value = "";
                   }
                 }}
                 rows={3}
-                placeholder="Cole aqui o JSON exportado da extensão (ex: EditThisCookie)..."
+                placeholder="Cole aqui o JSON exportado (EditThisCookie/DevTools) ou os cookies brutos..."
                 className="resize-y font-mono text-xs bg-cyan-950/20 border-cyan-500/30 focus:border-cyan-500/60"
                 spellCheck={false}
               />

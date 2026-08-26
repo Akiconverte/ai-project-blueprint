@@ -212,12 +212,12 @@ function AccountsPage({ email }: { email: string | undefined }) {
   };
 
   const sessions = sessionsQuery.data ?? [];
-  const atLimit = sessions.length >= 5;
+  const atLimit = sessions.length >= 20;
 
   return (
     <AppShell
       title="Gerenciar Contas"
-      subtitle="Até 5 sessões. Cookies vivem apenas no backend."
+      subtitle="Cadastre e gerencie suas contas do Google Flow de forma segura."
       {...(email !== undefined ? { email } : {})}
       actions={
         <div className="flex gap-2">
