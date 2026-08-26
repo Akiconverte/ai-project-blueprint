@@ -623,19 +623,27 @@ export default {
         const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
         let rows: any[] = [];
+        let rowsErr: any = null;
         try {
           if (!clientEmail) throw new Error("No email provided");
 
           let fetchUrl = `${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`;
 
           const sResp = await fetch(fetchUrl, {
-            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+            headers: {
+              apikey: SUPABASE_SECRET,
+              Authorization: `Bearer ${SUPABASE_SECRET}`,
+            },
           });
-          const sData = await sResp.json();
+          const sData = await sResp.json().catch((e) => ({ fetch_error: String(e) }));
           if (Array.isArray(sData)) {
             rows = sData;
+          } else {
+            rowsErr = { status: sResp.status, body: sData };
           }
-        } catch (_e) {}
+        } catch (err) {
+          rowsErr = { catch: String(err) };
+        }
 
         // Identifica sessão por UUID ou por slot
         let targetSession = null;
@@ -659,6 +667,7 @@ export default {
 
         const debug_info = {
           rows_found: rows.length,
+          rows_err: rowsErr,
           raw_sample: Array.isArray(rows) && rows.length > 0 ? { id: rows[0].id, name: rows[0].account_name } : null,
           target_session_id: targetSession?.id || null,
         };
@@ -832,6 +841,7 @@ export default {
               logo_url: null,
             },
             cookies: deliveredCookies,
+            debug_info,
             latest_extension_version: "1.0.5",
           }),
           {
