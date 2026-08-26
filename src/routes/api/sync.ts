@@ -16,10 +16,19 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
         JSON.stringify({
           success: false,
           error: "unauthorized_no_email",
-          user: { email: "", name: "Desconectado", is_expired: true, is_blocked: true, time_display: "Desconectado" },
+          user: {
+            email: "",
+            name: "Desconectado",
+            is_expired: true,
+            is_blocked: true,
+            time_display: "Desconectado",
+          },
           cookies: [],
         }),
-        { status: 401, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } }
+        {
+          status: 401,
+          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        },
       );
     }
 
@@ -62,7 +71,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
               const h = Math.floor((totalMins % 1440) / 60);
               const m = totalMins % 60;
               daysRemaining = d;
-              timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
+              timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m` : `${m}m`;
             }
           }
         }
@@ -94,22 +103,34 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
           },
           cookies: [],
         }),
-        { status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } }
+        {
+          status: 403,
+          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        },
       );
     }
 
     // 3. Busca sessões ativas do Google Flow
-    const { data: rows, error } = await supabaseAdmin
+    let fetchQuery = supabaseAdmin
       .from("automation_sessions")
       .select("id, account_name, csrf_token, callback_url, session_token")
       .is("deleted_at", null)
       .order("created_at", { ascending: true });
 
+    if (userRecords && userRecords.length > 0 && !isAdminUser) {
+      fetchQuery = fetchQuery.eq("user_id", userRecords[0].id);
+    }
+
+    const { data: rows, error } = await fetchQuery;
+
     if (error || !rows || rows.length === 0) {
-      return new Response(JSON.stringify({ success: false, message: "No sessions available", cookies: [] }), {
-        status: 404,
-        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-      });
+      return new Response(
+        JSON.stringify({ success: false, message: "No sessions available", cookies: [] }),
+        {
+          status: 404,
+          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        },
+      );
     }
 
     // Identifica a sessão pelo UUID ou pelo slot
@@ -117,7 +138,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
     let activeSlotIndex = 0;
 
     if (sessionIdParam) {
-      const foundIdx = rows.findIndex(r => r.id === sessionIdParam);
+      const foundIdx = rows.findIndex((r) => r.id === sessionIdParam);
       if (foundIdx >= 0) {
         targetSession = rows[foundIdx];
         activeSlotIndex = foundIdx;
@@ -206,7 +227,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       {
         status: 200,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-      }
+      },
     );
   },
 });

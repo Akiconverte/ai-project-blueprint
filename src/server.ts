@@ -77,7 +77,7 @@ export default {
           {
             status: 200,
             headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-          }
+          },
         );
       }
 
@@ -96,7 +96,7 @@ export default {
           {
             status: 200,
             headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-          }
+          },
         );
       }
 
@@ -108,7 +108,10 @@ export default {
           const password = body.password || "";
 
           // 3.1 Master Admin
-          if (email === MASTER_ADMIN_EMAIL.toLowerCase() && (password === "admin123456" || password === "123456")) {
+          if (
+            email === MASTER_ADMIN_EMAIL.toLowerCase() &&
+            (password === "admin123456" || password === "123456")
+          ) {
             return new Response(
               JSON.stringify({
                 success: true,
@@ -122,7 +125,10 @@ export default {
                   is_expired: false,
                 },
               }),
-              { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+              {
+                status: 200,
+                headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+              },
             );
           }
 
@@ -144,9 +150,12 @@ export default {
           } catch (_e) {}
 
           // 3.3 Consulta status e prazos na tabela client_users
-          const uResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(email)}&select=*`, {
-            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-          });
+          const uResp = await fetch(
+            `${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(email)}&select=*`,
+            {
+              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+            },
+          );
           const uData = await uResp.json();
 
           if (Array.isArray(uData) && uData.length > 0) {
@@ -155,8 +164,17 @@ export default {
             // A. Validação de Bloqueio pelo Admin
             if (u.is_active === false) {
               return new Response(
-                JSON.stringify({ success: false, error: "Sua conta foi suspensa ou bloqueada pelo administrador." }),
-                { status: 403, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+                JSON.stringify({
+                  success: false,
+                  error: "Sua conta foi suspensa ou bloqueada pelo administrador.",
+                }),
+                {
+                  status: 403,
+                  headers: {
+                    "content-type": "application/json",
+                    "access-control-allow-origin": "*",
+                  },
+                },
               );
             }
 
@@ -173,14 +191,28 @@ export default {
                 const days = Math.floor(totalMins / 1440);
                 const hours = Math.floor((totalMins % 1440) / 60);
                 const mins = totalMins % 60;
-                timeDisplay = days > 0 ? `${days}d ${hours}h ${mins}m` : (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
+                timeDisplay =
+                  days > 0
+                    ? `${days}d ${hours}h ${mins}m`
+                    : hours > 0
+                      ? `${hours}h ${mins}m`
+                      : `${mins}m`;
               }
             }
 
             if (isExpired) {
               return new Response(
-                JSON.stringify({ success: false, error: "Seu tempo de acesso expirou. Contate o administrador para renovar." }),
-                { status: 403, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+                JSON.stringify({
+                  success: false,
+                  error: "Seu tempo de acesso expirou. Contate o administrador para renovar.",
+                }),
+                {
+                  status: 403,
+                  headers: {
+                    "content-type": "application/json",
+                    "access-control-allow-origin": "*",
+                  },
+                },
               );
             }
 
@@ -201,25 +233,43 @@ export default {
                     is_expired: false,
                   },
                 }),
-                { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+                {
+                  status: 200,
+                  headers: {
+                    "content-type": "application/json",
+                    "access-control-allow-origin": "*",
+                  },
+                },
               );
             }
 
             return new Response(
-              JSON.stringify({ success: false, error: "Senha incorreta. Verifique suas credenciais." }),
-              { status: 401, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+              JSON.stringify({
+                success: false,
+                error: "Senha incorreta. Verifique suas credenciais.",
+              }),
+              {
+                status: 401,
+                headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+              },
             );
           }
 
           return new Response(
-            JSON.stringify({ success: false, error: "Usuário não encontrado. Solicite seu cadastro ao administrador." }),
-            { status: 404, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+            JSON.stringify({
+              success: false,
+              error: "Usuário não encontrado. Solicite seu cadastro ao administrador.",
+            }),
+            {
+              status: 404,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            },
           );
         } catch (err) {
-          return new Response(
-            JSON.stringify({ success: false, error: String(err) }),
-            { status: 500, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
-          );
+          return new Response(JSON.stringify({ success: false, error: String(err) }), {
+            status: 500,
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+          });
         }
       }
 
@@ -261,29 +311,35 @@ export default {
           } catch (_e) {}
 
           // 4.2 Verifica se já existe na tabela client_users
-          const existResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(email)}&select=*`, {
-            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-          });
+          const existResp = await fetch(
+            `${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(email)}&select=*`,
+            {
+              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+            },
+          );
           const existData = await existResp.json();
 
           let dbResult;
           if (Array.isArray(existData) && existData.length > 0) {
             // Atualiza registro existente
-            const updateResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?id=eq.${existData[0].id}`, {
-              method: "PATCH",
-              headers: {
-                apikey: SUPABASE_SECRET,
-                Authorization: `Bearer ${SUPABASE_SECRET}`,
-                "Content-Type": "application/json",
-                Prefer: "return=representation",
+            const updateResp = await fetch(
+              `${SUPABASE_URL}/rest/v1/client_users?id=eq.${existData[0].id}`,
+              {
+                method: "PATCH",
+                headers: {
+                  apikey: SUPABASE_SECRET,
+                  Authorization: `Bearer ${SUPABASE_SECRET}`,
+                  "Content-Type": "application/json",
+                  Prefer: "return=representation",
+                },
+                body: JSON.stringify({
+                  name,
+                  plan_name: planName,
+                  expires_at: expiresAt,
+                  is_active: true,
+                }),
               },
-              body: JSON.stringify({
-                name,
-                plan_name: planName,
-                expires_at: expiresAt,
-                is_active: true,
-              }),
-            });
+            );
             dbResult = await updateResp.json();
           } else {
             // Insere novo registro
@@ -401,14 +457,20 @@ export default {
       // 4.3. ADMIN: LISTAR TODOS OS USUÁRIOS (/api/admin/users/list) — usa service key para bypass de RLS
       if (url.pathname === "/api/admin/users/list" && request.method === "GET") {
         try {
-          const resp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?select=*&order=created_at.desc`, {
-            headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-          });
+          const resp = await fetch(
+            `${SUPABASE_URL}/rest/v1/client_users?select=*&order=created_at.desc`,
+            {
+              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+            },
+          );
           const data = await resp.json();
-          return new Response(JSON.stringify({ success: true, users: Array.isArray(data) ? data : [] }), {
-            status: 200,
-            headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-          });
+          return new Response(
+            JSON.stringify({ success: true, users: Array.isArray(data) ? data : [] }),
+            {
+              status: 200,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            },
+          );
         } catch (err) {
           return new Response(JSON.stringify({ success: false, users: [], error: String(err) }), {
             status: 500,
@@ -433,12 +495,17 @@ export default {
           if (userEmailToDelete) {
             try {
               // Busca o auth user pelo email
-              const listResp = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=50`, {
-                headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-              });
+              const listResp = await fetch(
+                `${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=50`,
+                {
+                  headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+                },
+              );
               const listData = await listResp.json();
               const authUsers = listData?.users || [];
-              const authUser = authUsers.find((u: any) => u.email?.toLowerCase() === userEmailToDelete.toLowerCase());
+              const authUser = authUsers.find(
+                (u: any) => u.email?.toLowerCase() === userEmailToDelete.toLowerCase(),
+              );
               if (authUser?.id) {
                 await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${authUser.id}`, {
                   method: "DELETE",
@@ -464,14 +531,20 @@ export default {
       if (url.pathname === "/api/sessions") {
         if (request.method === "GET") {
           try {
-            const resp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`, {
-              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-            });
+            const resp = await fetch(
+              `${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`,
+              {
+                headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+              },
+            );
             const data = await resp.json();
-            return new Response(JSON.stringify({ success: true, sessions: Array.isArray(data) ? data : [] }), {
-              status: 200,
-              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-            });
+            return new Response(
+              JSON.stringify({ success: true, sessions: Array.isArray(data) ? data : [] }),
+              {
+                status: 200,
+                headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+              },
+            );
           } catch (e) {
             return new Response(JSON.stringify({ success: false, sessions: [] }), { status: 200 });
           }
@@ -551,7 +624,29 @@ export default {
 
         let rows: any[] = [];
         try {
-          const sResp = await fetch(`${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`, {
+          if (!clientEmail) throw new Error("No email provided");
+
+          const userResp = await fetch(
+            `${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=id`,
+            {
+              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+            },
+          );
+          const userData = await userResp.json();
+          let targetUserId = null;
+
+          if (Array.isArray(userData) && userData.length > 0) {
+            targetUserId = userData[0].id;
+          }
+
+          let fetchUrl = `${SUPABASE_URL}/rest/v1/automation_sessions?select=*&deleted_at=is.null&order=created_at.asc`;
+
+          // Only filter by user_id if we aren't the master admin, otherwise we might see none or all (master admin shouldn't really be syncing cookies, but just in case, we apply the filter if targetUserId was found).
+          if (targetUserId && !isAdminUser) {
+            fetchUrl += `&user_id=eq.${targetUserId}`;
+          }
+
+          const sResp = await fetch(fetchUrl, {
             headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
           });
           const sData = await sResp.json();
@@ -565,7 +660,7 @@ export default {
         let activeSlotIndex = 0;
 
         if (sessionIdParam) {
-          const foundIdx = rows.findIndex(r => r.id === sessionIdParam);
+          const foundIdx = rows.findIndex((r) => r.id === sessionIdParam);
           if (foundIdx >= 0) {
             targetSession = rows[foundIdx];
             activeSlotIndex = foundIdx;
@@ -628,19 +723,31 @@ export default {
             JSON.stringify({
               success: false,
               error: "unauthorized_no_email",
-              user: { email: "", name: "Desconectado", is_expired: true, is_blocked: true, time_display: "Desconectado" },
-              cookies: []
+              user: {
+                email: "",
+                name: "Desconectado",
+                is_expired: true,
+                is_blocked: true,
+                time_display: "Desconectado",
+              },
+              cookies: [],
             }),
-            { status: 401, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+            {
+              status: 401,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            },
           );
         }
 
         if (!isAdminUser) {
           let foundUser = false;
           try {
-            const uResp = await fetch(`${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=*`, {
-              headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
-            });
+            const uResp = await fetch(
+              `${SUPABASE_URL}/rest/v1/client_users?email=eq.${encodeURIComponent(clientEmail)}&select=*`,
+              {
+                headers: { apikey: SUPABASE_SECRET, Authorization: `Bearer ${SUPABASE_SECRET}` },
+              },
+            );
             const uData = await uResp.json();
             if (Array.isArray(uData) && uData.length > 0) {
               const u = uData[0];
@@ -665,7 +772,7 @@ export default {
                   const h = Math.floor((totalMins % 1440) / 60);
                   const m = totalMins % 60;
                   daysRemaining = d;
-                  timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
+                  timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m` : `${m}m`;
                 }
               }
             }
@@ -694,9 +801,12 @@ export default {
                 is_expired: true,
                 is_blocked: isBlocked,
               },
-              cookies: []
+              cookies: [],
             }),
-            { status: 403, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }
+            {
+              status: 403,
+              headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+            },
           );
         }
 
@@ -739,7 +849,7 @@ export default {
           {
             status: 200,
             headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
-          }
+          },
         );
       }
 
