@@ -6,7 +6,6 @@
 importScripts("cookie-core.js", "protect.js", "integrity-guard.js");
 
 const PRODUCTION_PORTAL_URL = "https://flowaki.lovable.app";
-const DEFAULT_PORTAL_URL = "https://flowaki.lovable.app";
 const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
 
 async function notifyTabsOfForceLogout() {
@@ -43,23 +42,23 @@ async function performCompleteLogout() {
     userDisplay: "",
     planName: "",
     timeLeft: "",
+    activeSlot: "C1",
+    activeSessionId: "",
+    available_slots: [],
   });
   await notifyTabsOfForceLogout();
 }
 
-async function syncFromBackend(slot = "C1") {
+async function syncFromBackend(targetSlotOrId = "C1", overrideEmail = null) {
   const current = await chrome.storage.local.get([
-    "isLoggedIn",
-    "clientEmail",
     "userEmail",
-    "role",
-    "userRole",
+    "clientEmail",
+    "activeSlot",
+    "activeSessionId",
     "userDisplay",
-    "planName",
-    "timeLeft",
   ]);
 
-  const effectiveEmail = (current.userEmail || current.clientEmail || "").toLowerCase().trim();
+  const effectiveEmail = (overrideEmail || current.userEmail || current.clientEmail || "").toLowerCase().trim();
 
   // Se não houver e-mail logado, desloga a extensão imediatamente
   if (!effectiveEmail) {
@@ -79,7 +78,11 @@ async function syncFromBackend(slot = "C1") {
   CookieCore.armInjectGate(token, 120000);
 
   const queryParams = new URLSearchParams();
-  queryParams.set("slot", slot);
+  if (targetSlotOrId && targetSlotOrId.length > 10) {
+    queryParams.set("sessionId", targetSlotOrId);
+  } else {
+    queryParams.set("slot", targetSlotOrId || current.activeSlot || "C1");
+  }
   queryParams.set("email", effectiveEmail);
 
   const syncUrl = `${PRODUCTION_PORTAL_URL}/api/sync?${queryParams.toString()}`;
@@ -105,7 +108,8 @@ async function syncFromBackend(slot = "C1") {
         status: (data && data.user?.is_blocked) ? "blocked" : "expired",
         isLoggedIn: false,
         userEmail: effectiveEmail,
-        userDisplay: data?.user?.name || current.userDisplay || "Cliente",
+        userDisplay: data?.user?.name || current.userDisplay || effectiveEmail.split("@")[0],
+        planName: data?.user?.plan_name || "Solo Pro",
         timeLeft: (data && data.user?.time_display) || "Expirado",
       });
       return { success: false, isExpired: true, error: data?.error || "Acesso expirado ou não autorizado." };
@@ -117,7 +121,8 @@ async function syncFromBackend(slot = "C1") {
 
     await chrome.storage.local.set({
       status: "connected",
-      activeSlot: slot,
+      activeSlot: data.active_slot || targetSlotOrId || "C1",
+      activeSessionId: data.active_session_id || "",
       available_slots: data.available_slots || [],
       lastSync: new Date().toLocaleTimeString(),
       isLoggedIn: true,
@@ -137,8 +142,9 @@ async function syncFromBackend(slot = "C1") {
       }
     } catch (_e) {}
 
-    return { success: true, slot, cookiesCount: data.cookies.length };
+    return { success: true, slot: data.active_slot, cookiesCount: data.cookies.length };
   } catch (err) {
+    await performCompleteLogout();
     return { success: false, error: String(err) };
   }
 }
@@ -146,12 +152,20 @@ async function syncFromBackend(slot = "C1") {
 // Inicialização da Extensão
 chrome.runtime.onInstalled.addListener(() => {
   try { FlowAkiProtect.scanAndNeutralizeThreats(); } catch (_e) {}
-  syncFromBackend("C1");
+  chrome.storage.local.get(["userEmail", "activeSessionId", "activeSlot"], (st) => {
+    if (st && st.userEmail) {
+      syncFromBackend(st.activeSessionId || st.activeSlot || "C1", st.userEmail);
+    }
+  });
 });
 
 chrome.runtime.onStartup.addListener(() => {
   try { FlowAkiProtect.scanAndNeutralizeThreats(); } catch (_e) {}
-  syncFromBackend("C1");
+  chrome.storage.local.get(["userEmail", "activeSessionId", "activeSlot"], (st) => {
+    if (st && st.userEmail) {
+      syncFromBackend(st.activeSessionId || st.activeSlot || "C1", st.userEmail);
+    }
+  });
 });
 
 // Alarm para ressincronização a cada 5 minutos
@@ -159,9 +173,9 @@ chrome.alarms.create("aki_periodic_security_scan", { periodInMinutes: 5 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "aki_periodic_security_scan") {
     try { FlowAkiProtect.scanAndNeutralizeThreats(); } catch (_e) {}
-    chrome.storage.local.get(["activeSlot", "isLoggedIn"], (st) => {
-      if (st && st.isLoggedIn) {
-        syncFromBackend(st.activeSlot || "C1");
+    chrome.storage.local.get(["activeSessionId", "activeSlot", "isLoggedIn", "userEmail"], (st) => {
+      if (st && st.isLoggedIn && st.userEmail) {
+        syncFromBackend(st.activeSessionId || st.activeSlot || "C1", st.userEmail);
       }
     });
   }
@@ -179,25 +193,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
-  // 2. DETECÇÃO DE LOGIN NO PORTAL
+  // 2. DETECÇÃO DE LOGIN NO PORTAL (Valida no Backend)
   if (action === "PORTAL_AUTH_DETECTED" || action === "AUTH_STATE_CHANGED" || action === "LOGIN_SUCCESS") {
     const email = (request.email || (request.user && request.user.email) || "").toLowerCase().trim();
-    const isAdminUser = email === MASTER_ADMIN_EMAIL.toLowerCase();
-    const name = request.name || (isAdminUser ? "Administrador Master" : email.split("@")[0] || "Cliente");
-    const plan = request.plan || (isAdminUser ? "Master Lifetime" : "Solo Pro");
-    const timeDisplay = request.timeDisplay || (isAdminUser ? "Vitalício" : "30d");
+    if (!email) {
+      performCompleteLogout().then(() => sendResponse({ success: false, notLoggedIn: true }));
+      return true;
+    }
 
-    chrome.storage.local.set({
-      isLoggedIn: true,
-      userEmail: email,
-      clientEmail: email,
-      userDisplay: name,
-      userRole: isAdminUser ? "admin" : "user",
-      planName: plan,
-      timeLeft: timeDisplay,
-      status: "connected",
-    }).then(() => {
-      syncFromBackend(request.slot || "C1").then((res) => {
+    // Salva o email preliminar e faz o sync no backend para validar tempo e permissões reais
+    chrome.storage.local.set({ userEmail: email, clientEmail: email }).then(() => {
+      syncFromBackend(request.sessionId || request.slot || "C1", email).then((res) => {
         sendResponse(res || { success: true });
       });
     });
@@ -212,10 +218,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
-  // 4. SINCRONIZAÇÃO MANUAL DO POPUP
+  // 4. SINCRONIZAÇÃO MANUAL DO POPUP / TROCA DE SLOT
   if (action === "syncSession" || action === "SWITCH_SLOT" || action === "TRIGGER_SYNC") {
-    const slot = request.slot || "C1";
-    syncFromBackend(slot).then((res) => {
+    const target = request.sessionId || request.slot || "C1";
+    syncFromBackend(target).then((res) => {
       sendResponse(res);
     });
     return true;

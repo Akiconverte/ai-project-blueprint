@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const APIRoute = createAPIFileRoute("/api/sync")({
   GET: async ({ request }) => {
     const url = new URL(request.url);
-    const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
+    const slotParam = (url.searchParams.get("slot") || "C1").toUpperCase();
+    const sessionIdParam = url.searchParams.get("sessionId") || "";
     const clientEmail = (url.searchParams.get("email") || "").toLowerCase().trim();
     const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
     const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
@@ -22,7 +23,7 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       );
     }
 
-    // 2. Validação do usuário e expiração real
+    // 2. Validação do usuário e expiração real no Supabase
     let isExpired = false;
     let isBlocked = false;
     let daysRemaining = isAdminUser ? 3650 : 30;
@@ -111,17 +112,33 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       });
     }
 
-    const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
-    const slotIndex = Math.max(0, slotNumber - 1);
-    const session = rows[slotIndex] || rows[0];
+    // Identifica a sessão pelo UUID ou pelo slot
+    let targetSession = null;
+    let activeSlotIndex = 0;
 
-    // 4. Monta a lista de cookies
+    if (sessionIdParam) {
+      const foundIdx = rows.findIndex(r => r.id === sessionIdParam);
+      if (foundIdx >= 0) {
+        targetSession = rows[foundIdx];
+        activeSlotIndex = foundIdx;
+      }
+    }
+
+    if (!targetSession) {
+      const slotNumber = parseInt(slotParam.replace(/\D/g, "") || "1", 10);
+      activeSlotIndex = Math.max(0, slotNumber - 1);
+      targetSession = rows[activeSlotIndex] || rows[0];
+    }
+
+    const activeSlotKey = `C${activeSlotIndex + 1}`;
+
+    // 4. Monta a lista de cookies apenas para a sessão solicitada
     const cookieList = [];
-    if (session) {
-      if (session.csrf_token) {
+    if (targetSession) {
+      if (targetSession.csrf_token) {
         cookieList.push({
           name: "__Host-next-auth.csrf-token",
-          value: session.csrf_token,
+          value: targetSession.csrf_token,
           domain: "labs.google",
           path: "/",
           secure: true,
@@ -129,20 +146,20 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
           sameSite: "lax",
         });
       }
-      if (session.callback_url) {
+      if (targetSession.callback_url) {
         cookieList.push({
           name: "__Secure-next-auth.callback-url",
-          value: session.callback_url,
+          value: targetSession.callback_url,
           domain: "labs.google",
           path: "/",
           secure: true,
           sameSite: "lax",
         });
       }
-      if (session.session_token) {
+      if (targetSession.session_token) {
         cookieList.push({
           name: "__Secure-next-auth.session-token",
-          value: session.session_token,
+          value: targetSession.session_token,
           domain: "labs.google",
           path: "/",
           secure: true,
@@ -152,25 +169,24 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       }
     }
 
-    const availableSlots = rows.map((session, i) => {
-      const key = `C${i + 1}`;
-      return {
-        key,
-        name: session.account_name || `Conta 0${i + 1} (Ultra)`,
-        has_cookies: Boolean(session?.session_token),
-        health: "live",
-      };
-    });
+    // 5. Lista limpa e opaca de slots (sem vazar dados sensíveis)
+    const availableSlots = rows.map((session, i) => ({
+      id: session.id,
+      key: `C${i + 1}`,
+      name: `Session ${i + 1}`,
+      label: session.account_name || `Session ${i + 1}`,
+    }));
 
     return new Response(
       JSON.stringify({
         success: cookieList.length > 0,
-        active_slot: slot,
+        active_slot: activeSlotKey,
+        active_session_id: targetSession?.id || "",
         available_slots: availableSlots,
-        cookie_hash: `hash_${session.id}_${slot}_${Date.now()}`,
+        cookie_hash: `hash_${targetSession?.id}_${Date.now()}`,
         user: {
           email: clientEmail,
-          name: session.account_name || clientName,
+          name: targetSession?.account_name || clientName,
           plan_name: planName,
           role: isAdminUser ? "admin" : "user",
           days_remaining: daysRemaining,

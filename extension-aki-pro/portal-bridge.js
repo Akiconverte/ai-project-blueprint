@@ -41,20 +41,8 @@
       const email = (bridge.getAttribute("data-email") || "").toLowerCase().trim();
 
       if (isLoggedIn && email.includes("@")) {
-        const isAdmin = email === MASTER_ADMIN_EMAIL.toLowerCase();
-        const name = bridge.getAttribute("data-name") || (isAdmin ? "Administrador Master" : email.split("@")[0]);
-        const plan = isAdmin ? "Master Lifetime" : (bridge.getAttribute("data-plan") || "Solo Pro");
-        const days = isAdmin ? 3650 : (Number(bridge.getAttribute("data-days")) || 30);
-        const timeDisplay = isAdmin ? "Vitalício" : (bridge.getAttribute("data-time-display") || "30d");
-
         safeSend("PORTAL_AUTH_DETECTED", {
-          isLoggedIn: true,
-          name,
           email,
-          plan,
-          days,
-          timeDisplay,
-          role: isAdmin ? "admin" : "user",
           origin: window.location.origin,
         });
         return;
@@ -83,13 +71,7 @@
               foundValidSession = true;
 
               safeSend("PORTAL_AUTH_DETECTED", {
-                isLoggedIn: true,
-                name: isAdmin ? "Administrador Master" : (user.user_metadata?.name || email.split("@")[0]),
                 email,
-                plan: isAdmin ? "Master Lifetime" : "Solo Pro",
-                days: isAdmin ? 3650 : 30,
-                timeDisplay: isAdmin ? "Vitalício" : "30d",
-                role: isAdmin ? "admin" : "user",
                 origin: window.location.origin,
               });
               return;

@@ -544,7 +544,8 @@ export default {
 
       // 5. ENDPOINT PRINCIPAL DE SINCRONIZAÇÃO DE COOKIES (/api/sync)
       if (url.pathname === "/api/sync") {
-        const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
+        const slotParam = (url.searchParams.get("slot") || "C1").toUpperCase();
+        const sessionIdParam = url.searchParams.get("sessionId") || "";
         const clientEmail = (url.searchParams.get("email") || "").toLowerCase().trim();
         const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
@@ -559,9 +560,25 @@ export default {
           }
         } catch (_e) {}
 
-        const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
-        const slotIndex = Math.max(0, slotNumber - 1);
-        const targetSession = rows[slotIndex] || rows[0];
+        // Identifica sessão por UUID ou por slot
+        let targetSession = null;
+        let activeSlotIndex = 0;
+
+        if (sessionIdParam) {
+          const foundIdx = rows.findIndex(r => r.id === sessionIdParam);
+          if (foundIdx >= 0) {
+            targetSession = rows[foundIdx];
+            activeSlotIndex = foundIdx;
+          }
+        }
+
+        if (!targetSession) {
+          const slotNumber = parseInt(slotParam.replace(/\D/g, "") || "1", 10);
+          activeSlotIndex = Math.max(0, slotNumber - 1);
+          targetSession = rows[activeSlotIndex] || rows[0];
+        }
+
+        const activeSlotKey = `C${activeSlotIndex + 1}`;
 
         let dbCookies: any[] = [];
         if (targetSession && targetSession.session_token) {
@@ -685,22 +702,21 @@ export default {
 
         const deliveredCookies = dbCookies;
 
-        const availableSlots = rows.map((session, i) => {
-          const key = `C${i + 1}`;
-          return {
-            key,
-            name: session.account_name || `Conta 0${i + 1} (Ultra)`,
-            has_cookies: Boolean(session?.session_token),
-            health: "live",
-          };
-        });
+        // Lista de slots sem vazar credenciais ou dados sensíveis
+        const availableSlots = rows.map((session, i) => ({
+          id: session.id,
+          key: `C${i + 1}`,
+          name: `Session ${i + 1}`,
+          label: session.account_name || `Session ${i + 1}`,
+        }));
 
         return new Response(
           JSON.stringify({
             success: !isExpired && !isBlocked && deliveredCookies.length > 0,
-            active_slot: slot,
+            active_slot: activeSlotKey,
+            active_session_id: targetSession?.id || "",
             available_slots: availableSlots,
-            cookie_hash: `hash_${slot}_${targetSession?.id || "empty"}_${Date.now()}`,
+            cookie_hash: `hash_${activeSlotKey}_${targetSession?.id || "empty"}_${Date.now()}`,
             user: {
               email: clientEmail || "membro@flowaki.app",
               name: targetSession?.account_name || clientName,

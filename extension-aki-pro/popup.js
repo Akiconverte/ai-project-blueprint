@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
     chrome.runtime.sendMessage({ action: "GET_SESSION_STATUS" }, (res) => {
       if (!res) return;
 
-      // 1. Caso de Bloqueio por Extensão Conflitante / Ameaça de Segurança
+      // 1. Caso de Bloqueio por Extensão Conflitante
       if (res.status === "security_blocked" || (res.securityThreat && res.securityThreat.detected)) {
         securityBlockedCard.style.display = "block";
         loggedOutCard.style.display = "none";
@@ -52,29 +52,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
       securityBlockedCard.style.display = "none";
 
-      // 2. Caso Deslogado
-      if (!res.isLoggedIn || !res.userEmail || res.status === "disconnected") {
+      // 2. Caso Deslogado, Expirado ou Bloqueado
+      if (!res.isLoggedIn || !res.userEmail || res.status === "disconnected" || res.status === "expired" || res.status === "blocked") {
         loggedOutCard.style.display = "block";
         authenticatedSection.style.display = "none";
+        const titleEl = loggedOutCard.querySelector(".logged-out-title");
+        const descEl = loggedOutCard.querySelector(".logged-out-desc");
+        if (res.status === "expired" && titleEl && descEl) {
+          titleEl.textContent = "⏱️ Acesso Expirado";
+          descEl.textContent = "Seu plano ou período de teste expirou. Acesse a plataforma para renovar o acesso.";
+        } else if (res.status === "blocked" && titleEl && descEl) {
+          titleEl.textContent = "🚫 Acesso Bloqueado";
+          descEl.textContent = "Sua conta foi suspensa temporariamente pelo administrador.";
+        } else if (titleEl && descEl) {
+          titleEl.textContent = "🔒 Autenticação Obrigatória";
+          descEl.textContent = "Faça login na plataforma Aki Pro para ativar o seu acesso e sincronizar os cookies do Google Flow.";
+        }
         return;
       }
 
-      // 3. Caso Logado
+      // 3. Caso Logado & Ativo
       loggedOutCard.style.display = "none";
       authenticatedSection.style.display = "block";
 
       const slot = res.activeSlot || "C1";
 
-      // Renderiza dinamicamente apenas os slots que realmente existem no banco
+      // Renderiza dinamicamente apenas os slots reais usando o UUID como valor estável
       if (Array.isArray(res.available_slots) && res.available_slots.length > 0) {
         sessionSelect.innerHTML = "";
         res.available_slots.forEach((s) => {
           const opt = document.createElement("option");
-          opt.value = s.key;
-          opt.textContent = s.name || `${s.key} - Conta Ultra`;
+          opt.value = s.id || s.key;
+          opt.textContent = s.name || s.label || `Session ${s.key}`;
           sessionSelect.appendChild(opt);
         });
-        sessionSelect.value = slot;
+        sessionSelect.value = res.activeSessionId || res.activeSlot || res.available_slots[0].id;
       } else {
         sessionSelect.value = slot;
       }
@@ -82,7 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusTitle.textContent = "Connected";
       statusSlot.textContent = `Connected · ${slot}`;
 
-      const name = res.userDisplay || res.accountName || "Usuário";
+      const name = res.userDisplay || res.accountName || res.userEmail.split("@")[0] || "Usuário";
       const email = res.userEmail;
       const isAdmin = res.userRole === "admin" || res.role === "admin" || email.toLowerCase() === "akiconvertemarketing@gmail.com";
 
@@ -97,7 +109,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         adminTag.style.display = "none";
         planValue.textContent = res.planName || "Solo Pro";
-        timeLeftValue.textContent = res.timeLeft || res.timeDisplay || "1h 00m";
+        timeLeftValue.textContent = res.timeLeft || res.timeDisplay || "30d";
       }
 
       syncTimestamp.textContent = `Last sync: ${res.lastSync || formatCurrentTime()}`;
@@ -138,59 +150,65 @@ document.addEventListener("DOMContentLoaded", () => {
     btnReload.style.transition = "transform 0.5s ease";
     chrome.runtime.sendMessage({ action: "syncSession" }, () => {
       loadStatus();
+      setTimeout(() => {
+        btnReload.style.transform = "none";
+        btnReload.style.transition = "none";
+      }, 500);
     });
-    setTimeout(() => {
-      btnReload.style.transform = "none";
-      btnReload.style.transition = "none";
-    }, 500);
   });
 
   // Copiar E-mail
-  btnCopyEmail.addEventListener("click", () => {
-    const text = userEmailAddress.textContent;
-    if (text) {
-      navigator.clipboard.writeText(text).then(() => {
-        const orig = btnCopyEmail.textContent;
-        btnCopyEmail.textContent = "Copied!";
-        setTimeout(() => {
-          btnCopyEmail.textContent = orig;
-        }, 1500);
-      });
-    }
+  if (btnCopyEmail) {
+    btnCopyEmail.addEventListener("click", () => {
+      const email = userEmailAddress.textContent;
+      if (email) {
+        navigator.clipboard.writeText(email).then(() => {
+          const originalText = btnCopyEmail.textContent;
+          btnCopyEmail.textContent = "Copied!";
+          btnCopyEmail.style.background = "#22d3ee";
+          btnCopyEmail.style.color = "#030712";
+          setTimeout(() => {
+            btnCopyEmail.textContent = originalText;
+            btnCopyEmail.style.background = "";
+            btnCopyEmail.style.color = "";
+          }, 1500);
+        });
+      }
+    });
+  }
+
+  // Troca de Slot por UUID estável
+  sessionSelect.addEventListener("change", (e) => {
+    const selectedVal = e.target.value;
+    chrome.runtime.sendMessage({ action: "SWITCH_SLOT", sessionId: selectedVal, slot: selectedVal }, (res) => {
+      loadStatus();
+    });
   });
 
-  // Abrir Dashboard
+  // Botão Painel Dashboard
   btnDashboard.addEventListener("click", () => {
     chrome.tabs.create({ url: "https://flowaki.lovable.app/" });
+    window.close();
   });
 
-  // Sincronizar Agora
+  // Botão Sync Now
   btnSync.addEventListener("click", () => {
+    const originalContent = btnSync.innerHTML;
     btnSync.innerHTML = `
-      <svg class="spin" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation: spin 1s linear infinite;">
         <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
       </svg>
       <span>Syncing...</span>
     `;
+    btnSync.disabled = true;
 
-    chrome.runtime.sendMessage({ action: "syncSession", slot: sessionSelect.value }, (res) => {
-      loadStatus();
+    const currentSessionId = sessionSelect.value;
+    chrome.runtime.sendMessage({ action: "syncSession", sessionId: currentSessionId }, (res) => {
       setTimeout(() => {
-        btnSync.innerHTML = `
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-          </svg>
-          <span>Sync now</span>
-        `;
+        btnSync.innerHTML = originalContent;
+        btnSync.disabled = false;
+        loadStatus();
       }, 600);
-    });
-  });
-
-  // Troca de Sessão
-  sessionSelect.addEventListener("change", (e) => {
-    const slot = e.target.value;
-    chrome.runtime.sendMessage({ action: "SWITCH_SLOT", slot }, () => {
-      loadStatus();
     });
   });
 });

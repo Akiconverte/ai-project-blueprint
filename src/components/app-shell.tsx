@@ -55,10 +55,6 @@ export function AppShell({ title, subtitle, email, actions, children }: AppShell
         style={{ display: "none" }}
         data-logged-in={email ? "1" : "0"}
         data-email={email || ""}
-        data-role={isMaster ? "admin" : "user"}
-        data-plan={isMaster ? "Master Lifetime" : "Solo Pro"}
-        data-days={isMaster ? "3650" : "30"}
-        data-time-display={isMaster ? "Vitalício" : "30d 0h 00m"}
       />
       <aside className="flex shrink-0 flex-col gap-6 border-b border-border bg-sidebar px-4 py-5 md:w-64 md:border-r md:border-b-0 md:px-5 md:py-7">
         <div className="flex items-center gap-2.5">
