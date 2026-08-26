@@ -3,19 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const APIRoute = createAPIFileRoute("/api/sync")({
   GET: async ({ request }) => {
-    // 1. A extensão passa a versão e o slot desejado via query param
     const url = new URL(request.url);
-    const slot = url.searchParams.get("slot");
+    const slot = (url.searchParams.get("slot") || "C1").toUpperCase();
+    const clientEmail = (url.searchParams.get("email") || "").toLowerCase().trim();
+    const MASTER_ADMIN_EMAIL = "akiconvertemarketing@gmail.com";
+    const isAdminUser = clientEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
-    if (!slot) {
-      return new Response(JSON.stringify({ message: "Slot not provided" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // A extensão manda o formato "C1", "C2" etc, precisamos achar a conta na base.
-    // Como a ordem depende da UI (C1 é a primeira), pegamos todas e indexamos.
+    // 1. Busca sessões ativas do Google Flow
     const { data: rows, error } = await supabase
       .from("automation_sessions")
       .select("id, account_name, csrf_token, callback_url, session_token")
@@ -23,50 +17,95 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       .order("created_at", { ascending: true });
 
     if (error || !rows || rows.length === 0) {
-      return new Response(JSON.stringify({ message: "No sessions available" }), {
+      return new Response(JSON.stringify({ success: false, message: "No sessions available" }), {
         status: 404,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    // Acha a sessão correspondente ao "CX" (onde X é o index 1-based), com fallback para rows[0]
     const slotNumber = parseInt(slot.replace(/\D/g, "") || "1", 10);
     const slotIndex = Math.max(0, slotNumber - 1);
     const session = rows[slotIndex] || rows[0];
 
-    // Monta a lista de cookies no formato esperado pelo CookieCore
+    // 2. Validação do usuário e expiração real
+    let isExpired = false;
+    let isBlocked = false;
+    let daysRemaining = isAdminUser ? 3650 : 30;
+    let timeDisplay = isAdminUser ? "Vitalício" : "30d";
+    let planName = isAdminUser ? "Master Lifetime" : "Solo Pro";
+    let clientName = isAdminUser ? "Administrador Master" : "Cliente Aki Pro";
+
+    if (clientEmail && !isAdminUser) {
+      try {
+        const { data: userRecords } = await supabase
+          .from("client_users")
+          .select("*")
+          .eq("email", clientEmail);
+
+        if (userRecords && userRecords.length > 0) {
+          const u = userRecords[0];
+          clientName = u.name || clientName;
+          planName = u.plan_name || planName;
+
+          if (u.is_active === false) {
+            isBlocked = true;
+            isExpired = true;
+            timeDisplay = "Bloqueado pelo Admin";
+            daysRemaining = 0;
+          } else if (u.expires_at) {
+            const diffMs = new Date(u.expires_at).getTime() - Date.now();
+            if (diffMs <= 0) {
+              isExpired = true;
+              timeDisplay = "Expirado";
+              daysRemaining = 0;
+            } else {
+              const totalMins = Math.floor(diffMs / 60000);
+              const d = Math.floor(totalMins / 1440);
+              const h = Math.floor((totalMins % 1440) / 60);
+              const m = totalMins % 60;
+              daysRemaining = d;
+              timeDisplay = d > 0 ? `${d}d ${h}h ${m}m` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
+            }
+          }
+        }
+      } catch (_e) {}
+    }
+
+    // 3. Monta a lista de cookies
     const cookieList = [];
-    if (session.csrf_token) {
-      cookieList.push({
-        name: "__Host-next-auth.csrf-token",
-        value: session.csrf_token,
-        domain: "labs.google",
-        path: "/",
-        secure: true,
-        httpOnly: true,
-        sameSite: "lax",
-      });
-    }
-    if (session.callback_url) {
-      cookieList.push({
-        name: "__Secure-next-auth.callback-url",
-        value: session.callback_url,
-        domain: "labs.google",
-        path: "/",
-        secure: true,
-        sameSite: "lax",
-      });
-    }
-    if (session.session_token) {
-      cookieList.push({
-        name: "__Secure-next-auth.session-token",
-        value: session.session_token,
-        domain: "labs.google",
-        path: "/",
-        secure: true,
-        httpOnly: true,
-        sameSite: "lax",
-      });
+    if (!isExpired && !isBlocked && session) {
+      if (session.csrf_token) {
+        cookieList.push({
+          name: "__Host-next-auth.csrf-token",
+          value: session.csrf_token,
+          domain: "labs.google",
+          path: "/",
+          secure: true,
+          httpOnly: true,
+          sameSite: "lax",
+        });
+      }
+      if (session.callback_url) {
+        cookieList.push({
+          name: "__Secure-next-auth.callback-url",
+          value: session.callback_url,
+          domain: "labs.google",
+          path: "/",
+          secure: true,
+          sameSite: "lax",
+        });
+      }
+      if (session.session_token) {
+        cookieList.push({
+          name: "__Secure-next-auth.session-token",
+          value: session.session_token,
+          domain: "labs.google",
+          path: "/",
+          secure: true,
+          httpOnly: true,
+          sameSite: "lax",
+        });
+      }
     }
 
     const availableSlots = Array.from({ length: Math.max(rows.length, 4) }, (_, i) => {
@@ -80,19 +119,21 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
       };
     });
 
-    // Devolve o formato que o background.js e CookieCore esperam
     return new Response(
       JSON.stringify({
-        success: cookieList.length > 0,
+        success: !isExpired && !isBlocked && cookieList.length > 0,
         active_slot: slot,
         available_slots: availableSlots,
         cookie_hash: `hash_${session.id}_${slot}_${Date.now()}`,
         user: {
-          email: "membro@flowaki.app",
-          name: session.account_name || "Membro Aki Pro",
-          plan_name: "Solo Pro",
-          days_remaining: 30,
-          time_display: "30d",
+          email: clientEmail || "membro@flowaki.app",
+          name: session.account_name || clientName,
+          plan_name: planName,
+          role: isAdminUser ? "admin" : "user",
+          days_remaining: daysRemaining,
+          time_display: timeDisplay,
+          is_expired: isExpired,
+          is_blocked: isBlocked,
         },
         branding: {
           site_name: "Aki Pro",

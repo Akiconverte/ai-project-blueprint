@@ -111,6 +111,13 @@
           } catch (_e) {}
           showPersistentLock();
         }
+        if (msg && msg.action === "FLOWBRIDGE_SESSION_CONNECTED") {
+          try {
+            localStorage.removeItem("__flow_ext_disconnected__");
+            localStorage.removeItem("__flow_ext_removed__");
+          } catch (_e) {}
+          hidePersistentLock();
+        }
       });
     }
   } catch (_e) {}

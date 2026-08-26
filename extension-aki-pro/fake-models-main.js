@@ -185,6 +185,11 @@
       btn.style.setProperty("pointer-events", "auto", "important");
       if (menu.children[index] !== btn) menu.insertBefore(btn, menu.children[index] || null);
     });
+    Array.from(menu.children).forEach((child) => {
+      if (!(child instanceof HTMLElement)) return;
+      const model = child.getAttribute("data-flowdoverz-model");
+      if (model && model !== "Low Priority") child.remove();
+    });
   }
 
   function setMainDummyOpen(wrap, open) {
