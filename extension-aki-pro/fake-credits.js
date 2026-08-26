@@ -28,7 +28,7 @@
   const SESSION_EMAIL_KEY = "flowdoverz_profile_session_n";
   const DEFAULT_BALANCE = 45000; // Jin: 0xafc8
   const DEDUCT_COOLDOWN_MS = 2500;
-  const DISPLAY_NAME = "FlowDoverz";
+  const DISPLAY_NAME = "Aki Flow";
   const LOGO_URL = chrome.runtime.getURL("logo.png");
   // Preload so the identity cover never flashes empty.
   try {
@@ -54,7 +54,7 @@
   let lastDeductTime = 0; // Jin alias
   let ready = false;
   let emailIndex = 1;
-  let fakeEmail = "flowdoverz1@gmail.com";
+  let fakeEmail = "akiflow@gmail.com";
   let pinLpBusy = false;
   let stylesReady = false;
   let paintScheduled = false;
@@ -230,8 +230,7 @@
   }
 
   function emailFromIndex(n) {
-    const index = Math.min(4, Math.max(1, Number(n) || 1));
-    return `flowdoverz${index}@gmail.com`;
+    return `akiflow@gmail.com`;
   }
 
   function slotToEmailIndex(slot) {
@@ -780,7 +779,7 @@
         height:auto!important;
         max-height:none!important;
       }
-      .flowdoverz-settings-model-select .fd-sp-model-menu button[data-flowdoverz-model="Omni Flash"]{
+      .flowdoverz-settings-model-select .fd-sp-model-menu button[data-flowdoverz-model="Low Priority"]{
         display:flex!important;
         visibility:visible!important;
         opacity:1!important;
@@ -788,6 +787,16 @@
         max-height:none!important;
         min-height:40px!important;
         pointer-events:auto!important;
+      }
+      .flowdoverz-settings-model-select .fd-sp-model-menu button:not([data-flowdoverz-model="Low Priority"]){
+        display:none!important;
+        visibility:hidden!important;
+        height:0!important;
+        max-height:0!important;
+        overflow:hidden!important;
+        pointer-events:none!important;
+        margin:0!important;
+        padding:0!important;
       }
       .flowdoverz-settings-model-select .fd-sp-model-menu button:hover{
         background:#2a2b2e!important;
@@ -1096,6 +1105,17 @@
       #flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Veo 3.1 - Lite"],
       #flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Veo 3.1 - Fast"],
       #flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Veo 3.1 - Quality"]{
+        display:none!important;
+        visibility:hidden!important;
+        opacity:0!important;
+        height:0!important;
+        max-height:0!important;
+        overflow:hidden!important;
+        pointer-events:none!important;
+        margin:0!important;
+        padding:0!important;
+      }
+      #flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Low Priority"]{
         display:flex!important;
         visibility:visible!important;
         opacity:1!important;
@@ -2974,10 +2994,7 @@
   }
 
   const MODEL_SELECT_OPTIONS = [
-    "Omni Flash",
-    "Veo 3.1 - Lite",
-    "Veo 3.1 - Fast",
-    "Veo 3.1 - Quality",
+    "Low Priority",
   ];
 
   function modelSelectSpeakerSvg() {

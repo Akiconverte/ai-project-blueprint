@@ -893,7 +893,8 @@
     style.textContent =
       '[data-flowdoverz-hide-extend="1"]:not([data-flowdoverz-model]){display:none!important;visibility:hidden!important;height:0!important;max-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;margin:0!important;padding:0!important;}' +
       '#flowdoverz-dummy-model-menu .fd-sp-model-menu > [data-fd-menu-pad]{display:none!important;height:0!important;pointer-events:none!important;}' +
-      '#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model],#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Omni Flash"]{display:flex!important;visibility:visible!important;opacity:1!important;height:auto!important;max-height:none!important;min-height:40px!important;overflow:visible!important;pointer-events:auto!important;}';
+      '#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Omni Flash"],#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Veo 3.1 - Lite"],#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Veo 3.1 - Fast"],#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Veo 3.1 - Quality"]{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;margin:0!important;padding:0!important;}' +
+      '#flowdoverz-dummy-model-menu .fd-sp-model-menu > button[data-flowdoverz-model="Low Priority"]{display:flex!important;visibility:visible!important;opacity:1!important;height:auto!important;max-height:none!important;min-height:40px!important;overflow:visible!important;pointer-events:auto!important;}';
   }
 
   function recoverPageRoot() {

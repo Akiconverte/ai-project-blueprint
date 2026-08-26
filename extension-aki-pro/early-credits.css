@@ -42,3 +42,31 @@ nav a[href*="flow_ai_credits_page"],
   padding: 0 !important;
   pointer-events: none !important;
 }
+
+/* Ocultar botões de modelos pesados para deixar visível apenas Low Priority */
+button[data-flowdoverz-model="Omni Flash"],
+button[data-flowdoverz-model="Veo 3.1 - Lite"],
+button[data-flowdoverz-model="Veo 3.1 - Fast"],
+button[data-flowdoverz-model="Veo 3.1 - Quality"],
+[data-flowdoverz-model="Omni Flash"],
+[data-flowdoverz-model="Veo 3.1 - Lite"],
+[data-flowdoverz-model="Veo 3.1 - Fast"],
+[data-flowdoverz-model="Veo 3.1 - Quality"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Manter Low Priority visível e estilizado */
+button[data-flowdoverz-model="Low Priority"],
+[data-flowdoverz-model="Low Priority"] {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
