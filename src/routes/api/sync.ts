@@ -218,6 +218,12 @@ export const APIRoute = createAPIFileRoute("/api/sync")({
           logo_url: null,
         },
         cookies: cookieList,
+        debug_info: {
+          rows_found: rows.length,
+          target_session_id: targetSession?.id || null,
+          target_session_csrf: Boolean(targetSession?.csrf_token),
+          target_session_token: Boolean(targetSession?.session_token),
+        },
         latest_extension_version: "1.0.5",
       }),
       {

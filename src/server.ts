@@ -657,6 +657,12 @@ export default {
 
         const activeSlotKey = `C${activeSlotIndex + 1}`;
 
+        const debug_info = {
+          rows_found: rows.length,
+          raw_sample: Array.isArray(rows) && rows.length > 0 ? { id: rows[0].id, name: rows[0].account_name } : null,
+          target_session_id: targetSession?.id || null,
+        };
+
         let dbCookies: any[] = [];
         if (targetSession && targetSession.session_token) {
           if (targetSession.csrf_token) {
