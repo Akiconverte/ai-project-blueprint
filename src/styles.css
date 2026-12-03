@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: oklch(0.18 0.02 250);
+  --color-foreground: oklch(0.96 0.01 250);
+  --color-muted-foreground: oklch(0.72 0.02 250);
+  --color-primary: oklch(0.78 0.14 175);
+  --color-card: oklch(0.23 0.02 250);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: "Manrope", system-ui, sans-serif;
+}
