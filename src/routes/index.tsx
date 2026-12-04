@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -15,12 +16,17 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  useEffect(() => {
+    // Redireciona automaticamente para o dashboard ou painel se estiver na raiz
+    window.location.href = "/dashboard/projects";
+  }, []);
+
   return (
     <main className="flex min-h-screen items-center justify-center px-6">
       <section className="max-w-xl rounded-2xl bg-card p-10 text-center">
         <h1 className="text-4xl font-extrabold text-primary">AgendGest</h1>
         <p className="mt-4 text-muted-foreground">
-          O app está sendo preparado. Em breve: agenda, clientes e gestão do seu negócio em um só lugar.
+          Carregando o painel de gestão... Redirecionando.
         </p>
       </section>
     </main>
