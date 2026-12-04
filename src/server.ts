@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { wahaAllowedHosts, wahaApiKey, wahaBaseUrl } from "./lib/waha-server-config";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -16,12 +17,7 @@ type ServerEntry = {
 const WAHA_DEFAULT_BASE = 'http://5.222.41.38:3010';
 
 // Only these hosts may be reached through the proxy (SSRF guard).
-const WAHA_ALLOWED_HOSTS = new Set(
-  (process.env.WAHA_ALLOWED_HOSTS || '5.222.41.38,localhost,127.0.0.1')
-    .split(',')
-    .map((h) => h.trim())
-    .filter(Boolean)
-);
+const WAHA_ALLOWED_HOSTS = wahaAllowedHosts();
 
 function jsonResponse(payload: unknown, status: number): Response {
   return new Response(JSON.stringify(payload), {
@@ -36,9 +32,7 @@ function jsonResponse(payload: unknown, status: number): Response {
 
 async function proxyWaha(request: Request, url: URL): Promise<Response> {
   const requestedBase = url.searchParams.get('base');
-  const base = (requestedBase || process.env.WAHA_BASE_URL || WAHA_DEFAULT_BASE)
-    .trim()
-    .replace(/\/+$/, '');
+  const base = (requestedBase || wahaBaseUrl() || WAHA_DEFAULT_BASE).trim().replace(/\/+$/, '');
 
   let target: URL;
   try {
@@ -61,7 +55,7 @@ async function proxyWaha(request: Request, url: URL): Promise<Response> {
   const qs = forwarded.toString();
   const targetUrl = `${target.origin}/api${suffix}${qs ? `?${qs}` : ''}`;
 
-  const apiKey = request.headers.get('X-Api-Key') || process.env.WAHA_API_KEY || '';
+  const apiKey = request.headers.get('X-Api-Key') || wahaApiKey();
   const headers: Record<string, string> = { Accept: request.headers.get('Accept') || '*/*' };
   if (apiKey) headers['X-Api-Key'] = apiKey;
   const contentType = request.headers.get('Content-Type');
