@@ -1,15 +1,185 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
 
-@theme {
-  --color-background: oklch(0.18 0.02 250);
-  --color-foreground: oklch(0.96 0.01 250);
-  --color-muted-foreground: oklch(0.72 0.02 250);
-  --color-primary: oklch(0.78 0.14 175);
-  --color-card: oklch(0.23 0.02 250);
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition — Cores Oficiais Agendgest
+ * Primária: #7366ff (Índigo Agendgest)
+ * Secundária/Destaque: #f73164 (Coral/Pink Agendgest)
+ * Sucesso: #54ba4a
+ * Aviso: #ffaa05
+ * Info: #16c7f9
+ * Sidebar: #242934 (Dark Slate original)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-agendgest-primary: #7366ff;
+  --color-agendgest-primary-hover: #5e50f9;
+  --color-agendgest-secondary: #f73164;
+  --color-agendgest-dark: #242934;
+  --color-agendgest-dark-deep: #1d222e;
+  --color-agendgest-success: #54ba4a;
+  --color-agendgest-warning: #ffaa05;
+  --color-agendgest-info: #16c7f9;
 }
 
-body {
-  background: var(--color-background);
-  color: var(--color-foreground);
-  font-family: "Manrope", system-ui, sans-serif;
+:root {
+  --radius: 0.625rem;
+  --background: #f7f8f9;
+  --foreground: #242934;
+  --card: #ffffff;
+  --card-foreground: #242934;
+  --popover: #ffffff;
+  --popover-foreground: #242934;
+  --primary: #7366ff;
+  --primary-foreground: #ffffff;
+  --secondary: #f73164;
+  --secondary-foreground: #ffffff;
+  --muted: #f1f2f6;
+  --muted-foreground: #6c757d;
+  --accent: #f4f6fd;
+  --accent-foreground: #7366ff;
+  --destructive: #fc4438;
+  --destructive-foreground: #ffffff;
+  --border: #e6edef;
+  --input: #e6edef;
+  --ring: #7366ff;
+  --chart-1: #7366ff;
+  --chart-2: #f73164;
+  --chart-3: #54ba4a;
+  --chart-4: #ffaa05;
+  --chart-5: #16c7f9;
+  --sidebar: #242934;
+  --sidebar-foreground: #f4f6fd;
+  --sidebar-primary: #7366ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2e3544;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #323946;
+  --sidebar-ring: #7366ff;
 }
+
+.dark {
+  --background: #171b26;
+  --foreground: #f4f6fd;
+  --card: #202634;
+  --card-foreground: #f4f6fd;
+  --popover: #202634;
+  --popover-foreground: #f4f6fd;
+  --primary: #7366ff;
+  --primary-foreground: #ffffff;
+  --secondary: #f73164;
+  --secondary-foreground: #ffffff;
+  --muted: #2a3244;
+  --muted-foreground: #94a3b8;
+  --accent: #2c3548;
+  --accent-foreground: #9b91ff;
+  --destructive: #fc4438;
+  --destructive-foreground: #ffffff;
+  --border: #2e374b;
+  --input: #2e374b;
+  --ring: #7366ff;
+  --chart-1: #7366ff;
+  --chart-2: #f73164;
+  --chart-3: #54ba4a;
+  --chart-4: #ffaa05;
+  --chart-5: #16c7f9;
+  --sidebar: #1d222e;
+  --sidebar-foreground: #f4f6fd;
+  --sidebar-primary: #7366ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #242b3a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2a3346;
+  --sidebar-ring: #7366ff;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+}
+
+/* Utilitários Agendgest */
+.bg-agendgest-gradient {
+  background: linear-gradient(135deg, #7366ff 0%, #a26cf8 100%);
+}
+
+.bg-agendgest-secondary-gradient {
+  background: linear-gradient(135deg, #f73164 0%, #ff6b8b 100%);
+}
+
+.shadow-agendgest {
+  box-shadow: 0 4px 15px rgba(115, 102, 255, 0.25);
+}
+
+.shadow-agendgest-secondary {
+  box-shadow: 0 4px 15px rgba(247, 49, 100, 0.25);
+}
+
+/* NEXUS-PRO:WATERMARK-HIDE:START */
+#lovable-badge,
+#lovable-badge-v2,
+[id^="lovable-badge"],
+[data-testid="lovable-badge"],
+a[href*="lovable.dev/?via="],
+a[href*="lovable.dev?via="],
+a[href*="gpteng.co"],
+iframe[src*="lovable.dev/badge"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+/* NEXUS-PRO:WATERMARK-HIDE:END */

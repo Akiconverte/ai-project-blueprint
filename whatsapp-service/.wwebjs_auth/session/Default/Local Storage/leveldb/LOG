@@ -1,0 +1,11 @@
+2026/11/30-21:00:35.549 d90c Creating DB C:\Users\w11\Downloads\arquivos hermes\ai-project-blueprint\whatsapp-service\.wwebjs_auth\session\Default\Local Storage\leveldb since it was missing.
+2026/11/30-21:00:35.565 d90c Reusing MANIFEST C:\Users\w11\Downloads\arquivos hermes\ai-project-blueprint\whatsapp-service\.wwebjs_auth\session\Default\Local Storage\leveldb/MANIFEST-000001
+2026/11/30-21:36:28.520 e810 Level-0 table #5: started
+2026/11/30-21:36:28.526 e810 Level-0 table #5: 19443 bytes OK
+2026/11/30-21:36:28.527 e810 Delete type=0 #3
+2026/11/30-22:56:30.977 e810 Level-0 table #7: started
+2026/11/30-22:56:30.981 e810 Level-0 table #7: 12632 bytes OK
+2026/11/30-22:56:30.983 e810 Delete type=0 #4
+2026/12/01-01:56:41.137 e810 Level-0 table #9: started
+2026/12/01-01:56:41.142 e810 Level-0 table #9: 11859 bytes OK
+2026/12/01-01:56:41.144 e810 Delete type=0 #6
