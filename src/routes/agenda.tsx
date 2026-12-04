@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import {
   Calendar,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
@@ -13,6 +14,7 @@ import {
   Scissors,
   User,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -45,6 +47,7 @@ function AgendaPage() {
 
   // Modal / Drawer de Detalhes
   const [agendamentoAtivo, setAgendamentoAtivo] = useState<Agendamento | null>(null);
+  const [remarcando, setRemarcando] = useState(false);
   const [modalNovo, setModalNovo] = useState<{ aberto: boolean; profissionalId?: number; horario?: string }>({
     aberto: false,
   });
@@ -433,6 +436,59 @@ function AgendaPage() {
                   <Scissors className="w-3.5 h-3.5 mr-1" /> Abrir Comanda
                 </Button>
               </div>
+
+              {/* Cancelar / Remarcar — avisam cliente E profissional pelo WhatsApp */}
+              {agendamentoAtivo.status !== 'concluido' && agendamentoAtivo.status !== 'cancelado' && (
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={remarcando}
+                    onClick={async () => {
+                      if (remarcando) return;
+                      setRemarcando(true);
+                      toast.loading('Remarcando e notificando...', { id: 'wa-remarca' });
+                      try {
+                        const novaData = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+                        const res = await agendgestStore.remarcaAgendamento(
+                          agendamentoAtivo.id,
+                          novaData,
+                          '15:00'
+                        );
+                        if (res.ok) {
+                          toast.success('📱 Agendamento remarcado e notificado!', { id: 'wa-remarca' });
+                          setAgendamentoAtivo(null);
+                        } else {
+                          toast.error(res.status, { id: 'wa-remarca' });
+                        }
+                      } finally {
+                        setRemarcando(false);
+                      }
+                    }}
+                    className="flex-1 border-slate-200 text-slate-600 hover:text-[#7366ff] text-xs font-semibold h-9"
+                  >
+                    <CalendarClock className="w-3.5 h-3.5 mr-1" /> Remarcar (+1 dia)
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      toast.loading('Cancelando e notificando...', { id: 'wa-cancel' });
+                      const res = await agendgestStore.cancelarAgendamento(agendamentoAtivo.id);
+                      if (res.ok) {
+                        toast.success('📱 Agendamento cancelado e notificado!', { id: 'wa-cancel' });
+                        setAgendamentoAtivo(null);
+                      } else {
+                        toast.error(res.status, { id: 'wa-cancel' });
+                      }
+                    }}
+                    className="flex-1 border-slate-200 text-slate-600 hover:text-red-500 text-xs font-semibold h-9"
+                  >
+                    <X className="w-3.5 h-3.5 mr-1" /> Cancelar
+                  </Button>
+                </div>
+              )}
 
               <Button
                 size="sm"

@@ -81,7 +81,7 @@ function ConfiguracoesPage() {
 
   // Form WhatsApp (Instância WAHA por Estabelecimento)
   const [vpsUrl, setVpsUrl] = useState(waConfig.servidor_url || 'http://5.222.41.38:3010');
-  const [apiKey, setApiKey] = useState(waConfig.api_key || 'akiconverte123');
+  const [apiKey, setApiKey] = useState(waConfig.api_key || '');
   const [sessionName, setSessionName] = useState(
     waConfig.session_name || (empresa.id === 1 ? 'default' : `empresa_${empresa.id}`)
   );
@@ -104,7 +104,7 @@ function ConfiguracoesPage() {
       setWaConfig(wa);
       setLinktree(agendgestStore.getLinktreeConfig(emp.id));
       setVpsUrl(wa.servidor_url || 'http://5.222.41.38:3010');
-      setApiKey(wa.api_key ?? 'akiconverte123');
+      setApiKey(wa.api_key ?? '');
       setSessionName(wa.session_name || (emp.id === 1 ? 'default' : `empresa_${emp.id}`));
       setWaHabilitado(wa.habilitado ?? true);
       setTemplateConfirmacao(wa.template_confirmacao);
@@ -747,9 +747,12 @@ function ConfiguracoesPage() {
                       type="password"
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
-                      placeholder="akiconverte123"
+                      placeholder="definida no servidor (WAHA_API_KEY)"
                       className="text-xs font-mono h-9"
                     />
+                    <p className="text-[10px] text-slate-400">
+                      Em branco = usa a chave do servidor (variável WAHA_API_KEY).
+                    </p>
                   </div>
                 </div>
 

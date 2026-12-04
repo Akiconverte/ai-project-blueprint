@@ -20,6 +20,13 @@ import type {
   TransacaoFinanceira,
   WhatsAppConfig,
 } from '../types/agendgest';
+import {
+  desconectarWaha,
+  enviarTextoWaha,
+  extrairNumeroDaSessao,
+  obterQrCodeWaha,
+  resolverSessaoWaha,
+} from './waha-client';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1355,7 +1362,7 @@ export const DADOS_INICIAIS_WHATSAPP: Record<number, WhatsAppConfig> = {
     instancia_nome: 'imperio-barbershop',
     status_conexao: 'conectado',
     servidor_url: 'http://5.222.41.38:3010',
-    api_key: 'akiconverte123',
+    api_key: '',
     session_name: 'default',
     template_confirmacao:
       'Olá {cliente}! 💈 Seu agendamento na *{empresa}* está confirmado.\n\n📅 Data: *{data}*\n⏰ Horário: *{horario}*\n✂️ Serviço: *{servico}*\n👤 Profissional: *{profissional}*\n\nAguardamos sua presença!',
@@ -1370,7 +1377,7 @@ export const DADOS_INICIAIS_WHATSAPP: Record<number, WhatsAppConfig> = {
     instancia_nome: 'luminary-salon',
     status_conexao: 'desconectado',
     servidor_url: 'http://5.222.41.38:3010',
-    api_key: 'akiconverte123',
+    api_key: '',
     session_name: 'empresa_2',
     template_confirmacao:
       'Olá {cliente}! ✨ Seu agendamento na *{empresa}* está confirmado.\n\n📅 Data: *{data}*\n⏰ Horário: *{horario}*\n💆‍♀️ Serviço: *{servico}*\n👤 Profissional: *{profissional}*\n\nEsperamos você!',
@@ -1635,7 +1642,9 @@ class AgendgestStore {
         instancia_nome: `empresa-${targetId}`,
         status_conexao: 'desconectado',
         servidor_url: 'http://5.222.41.38:3010',
-        api_key: 'akiconverte123',
+        // A chave da API do WAHA é injetada pelo servidor no proxy /api/waha.
+        // O cliente nunca a conhece — por isso fica vazia aqui.
+        api_key: '',
         session_name: targetId === 1 ? 'default' : `empresa_${targetId}`,
         template_confirmacao: 'Olá {cliente}! Seu agendamento em {empresa} está confirmado para {data} às {horario}.',
         template_lembrete: 'Olá {cliente}! Lembrete do seu horário hoje em {empresa} às {horario}.',
@@ -1856,6 +1865,204 @@ class AgendgestStore {
       this.state.agendamentos[idx].status = status;
       this.salvar();
     }
+  }
+
+  /**
+   * Cancela um agendamento e avisa cliente e profissional pelo WhatsApp.
+   * A notificação é obrigatória nos dois lados — o cliente precisa saber que
+   * perdeu a vaga e o profissional precisa liberar a agenda.
+   */
+  public async cancelarAgendamento(
+    id: number,
+    motivo?: string
+  ): Promise<{ ok: boolean; status: string }> {
+    const ag = this.state.agendamentos.find((a) => a.id === id);
+    if (!ag) return { ok: false, status: 'Agendamento não encontrado' };
+
+    if (ag.status === 'cancelado') {
+      return { ok: false, status: 'Este agendamento já está cancelado.' };
+    }
+
+    ag.status = 'cancelado';
+    this.salvar();
+
+    const emp = this.getEmpresa(ag.id_empresa);
+    const cfg = this.getWhatsAppConfig(ag.id_empresa);
+    if (!cfg.habilitado) {
+      return { ok: true, status: 'Agendamento cancelado. WhatsApp desabilitado neste estabelecimento.' };
+    }
+
+    const servicoNome =
+      ag.servicos_nomes && ag.servicos_nomes.length > 0 ? ag.servicos_nomes.join(', ') : 'Serviço';
+    const dataBr = ag.data.split('-').reverse().join('/');
+
+    const baseCliente = `❌ *Agendamento cancelado — ${emp.nome}*\n\n` +
+      `Olá ${ag.cliente_nome}, seu horário foi cancelado.\n\n` +
+      `📅 Data: *${dataBr}*\n⏰ Horário: *${ag.horario_inicio}*\n` +
+      `✂️ Serviço: *${servicoNome}*\n👤 Profissional: *${ag.profissional_nome}*` +
+      (motivo ? `\n\n📝 Motivo: _${motivo}_` : '') +
+      `\n\nFale com a gente para remarcar.`;
+
+    const baseProfissional = `🚫 *Agendamento cancelado — ${emp.nome}*\n\n` +
+      `O horário das *${ag.horario_inicio}* (${dataBr}) com *${ag.cliente_nome}* foi cancelado.` +
+      (motivo ? `\n\n📝 Motivo: _${motivo}_` : '') +
+      `\n\n📞 Cliente: ${ag.cliente_telefone || 'não informado'}`;
+
+    const cliente = await this.notificarDuasPartes(ag, cfg, baseCliente, baseProfissional);
+    return {
+      ok: cliente.ok,
+      status: `Agendamento cancelado. ${cliente.status}`,
+    };
+  }
+
+  /**
+   * Remarca um agendamento para nova data/horário e notifica cliente e
+   * profissional. O agendamento original é cancelado e um novo é criado, o
+   * que preserva o histórico dos dois lados da agenda.
+   */
+  public async remarcaAgendamento(
+    id: number,
+    novaData: string,
+    novoHorario: string,
+    novoHorarioFim?: string
+  ): Promise<{ ok: boolean; status: string; agendamento?: Agendamento }> {
+    const original = this.state.agendamentos.find((a) => a.id === id);
+    if (!original) return { ok: false, status: 'Agendamento não encontrado' };
+
+    if (original.status === 'cancelado') {
+      return { ok: false, status: 'Não é possível remarcar um agendamento cancelado.' };
+    }
+
+    const duracaoMinutos = original.duracao_total_minutos ?? 30;
+    const fim = novoHorarioFim || this.calcularHorarioFim(novoHorario, duracaoMinutos);
+
+    // Valida o novo horário ANTES de mexer no original.
+    const disp = this.verificarDisponibilidadeHorario(
+      original.id_profissional,
+      novaData,
+      novoHorario,
+      duracaoMinutos,
+      undefined,
+      original.id_empresa
+    );
+    if (!disp.disponivel) {
+      return { ok: false, status: disp.motivo || 'Horário indisponível para remarcação.' };
+    }
+
+    const novo = this.addAgendamento(
+      {
+        id_cliente: original.id_cliente,
+        cliente_nome: original.cliente_nome,
+        cliente_telefone: original.cliente_telefone,
+        id_profissional: original.id_profissional,
+        profissional_nome: original.profissional_nome,
+        servicos_ids: original.servicos_ids,
+        servicos_nomes: original.servicos_nomes,
+        data: novaData,
+        horario_inicio: novoHorario,
+        horario_fim: fim,
+        valor_total: original.valor_total,
+        duracao_total_minutos: duracaoMinutos,
+        status: 'confirmado',
+        canal: original.canal,
+        observacao: `Remarcação do agendamento #${original.id}`,
+      },
+      original.id_empresa
+    );
+
+    if (!novo) {
+      return { ok: false, status: 'Não foi possível remarcar para o novo horário.' };
+    }
+
+    // Original fica cancelado — o registro do horário antigo é preservado.
+    original.status = 'cancelado';
+    this.salvar();
+
+    const emp = this.getEmpresa(original.id_empresa);
+    const cfg = this.getWhatsAppConfig(original.id_empresa);
+    const servicoNome =
+      original.servicos_nomes && original.servicos_nomes.length > 0
+        ? original.servicos_nomes.join(', ')
+        : 'Serviço';
+
+    const dataAntiga = original.data.split('-').reverse().join('/');
+    const dataNova = novaData.split('-').reverse().join('/');
+
+    const msgCliente = `🔄 *Seu horário foi remarcado — ${emp.nome}*\n\n` +
+      `Olá ${original.cliente_nome}, seu agendamento mudou!\n\n` +
+      `❌ Antes: *${dataAntiga}* às *${original.horario_inicio}*\n` +
+      `✅ Agora: *${dataNova}* às *${novoHorario}*\n\n` +
+      `✂️ Serviço: *${servicoNome}*\n👤 Profissional: *${original.profissional_nome}*\n\n` +
+      `Obrigado pela compreensão!`;
+
+    const msgProfissional = `🔄 *Agendamento remarcado — ${emp.nome}*\n\n` +
+      `O horário com *${original.cliente_nome}* foi remarcado.\n\n` +
+      `❌ Antes: *${dataAntiga}* às *${original.horario_inicio}*\n` +
+      `✅ Agora: *${dataNova}* às *${novoHorario}*\n\n` +
+      `✂️ Serviço: *${servicoNome}*\n📞 Cliente: ${original.cliente_telefone || 'não informado'}`;
+
+    if (!cfg.habilitado) {
+      return {
+        ok: true,
+        status: 'Agendamento remarcado. WhatsApp desabilitado neste estabelecimento.',
+        agendamento: novo,
+      };
+    }
+
+    const res = await this.notificarDuasPartes(original, cfg, msgCliente, msgProfissional);
+    return {
+      ok: res.ok,
+      status: `Agendamento remarcado para ${dataNova} às ${novoHorario}. ${res.status}`,
+      agendamento: novo,
+    };
+  }
+
+  /**
+   * Envia uma notificação para o cliente E para o profissional responsável de
+   * um agendamento. Usado por confirmação, cancelamento e remarcação.
+   */
+  private async notificarDuasPartes(
+    ag: Agendamento,
+    cfg: WhatsAppConfig,
+    msgCliente: string,
+    msgProfissional: string
+  ): Promise<{ ok: boolean; status: string }> {
+    const profissional = this.state.profissionais.find(
+      (p) => p.id === ag.id_profissional && p.id_empresa === ag.id_empresa
+    );
+
+    const { e164: clienteE164 } = normalizarTelefone(ag.cliente_telefone || '');
+    let clienteOk = false;
+    let clienteStatus = 'Telefone do cliente inválido';
+    if (clienteE164) {
+      const res = await enviarTextoWaha(cfg, ag.id_empresa, clienteE164, msgCliente);
+      clienteOk = res.ok;
+      clienteStatus = res.status;
+    }
+
+    const { e164: profE164 } = normalizarTelefone(profissional?.telefone || '');
+    let profOk = false;
+    let profStatus = 'Profissional sem telefone cadastrado';
+    if (profE164) {
+      const res = await enviarTextoWaha(cfg, ag.id_empresa, profE164, msgProfissional);
+      profOk = res.ok;
+      profStatus = res.status;
+    }
+
+    if (clienteOk && profOk) {
+      return { ok: true, status: 'Notificação enviada para cliente e profissional!' };
+    }
+    if (clienteOk || profOk) {
+      const partes = [
+        clienteOk ? 'cliente' : `cliente (${clienteStatus})`,
+        profOk ? 'profissional' : `profissional (${profStatus})`,
+      ];
+      return { ok: true, status: `Notificação enviada parcialmente: ${partes.join(' e ')}.` };
+    }
+    return {
+      ok: false,
+      status: `Falha no envio. Cliente: ${clienteStatus}. Profissional: ${profStatus}.`,
+    };
   }
 
   public criarComanda(
@@ -2399,13 +2606,6 @@ class AgendgestStore {
     return `https://wa.me/${e164}?text=${encodeURIComponent(msg)}`;
   }
 
-  private buildWahaHeaders(cfg: WhatsAppConfig): Record<string, string> {
-    return {
-      'Content-Type': 'application/json',
-      ...(cfg.api_key ? { 'X-Api-Key': cfg.api_key.trim() } : {}),
-    };
-  }
-
   public async verificarStatusWhatsApp(empresaId?: number): Promise<{
     conectado: boolean;
     status: string;
@@ -2415,58 +2615,34 @@ class AgendgestStore {
   }> {
     const empId = empresaId || this.state.empresaAtivaId || 1;
     const cfg = this.getWhatsAppConfig(empId);
-    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
-    const sessionName = (cfg.session_name || 'default').trim();
 
-    try {
-      const resp = await fetch(`${baseUrl}/api/sessions?all=true`, {
-        headers: this.buildWahaHeaders(cfg),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!resp.ok) {
-        this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
-        return { conectado: false, status: `Erro HTTP ${resp.status} da WAHA` };
-      }
-      const sessions = (await resp.json()) as Array<{
-        name: string;
-        status: string;
-        me?: { id?: string; pushName?: string };
-      }>;
+    const { sessao, nomeEfetivo, status } = await resolverSessaoWaha(cfg, empId);
 
-      const match =
-        sessions.find((s) => s.name === sessionName) ||
-        (sessionName === 'default' && sessions.length === 1 ? sessions[0] : undefined);
-
-      if (!match) {
-        this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
-        return {
-          conectado: false,
-          status: `Sessão "${sessionName}" ainda não iniciada neste servidor WAHA`,
-          session: sessionName,
-        };
-      }
-
-      const conectado = match.status === 'WORKING';
-      const statusConexao = conectado
-        ? 'conectado'
-        : match.status === 'SCAN_QR_CODE'
-          ? 'qrcode'
-          : 'desconectado';
-      this.updateWhatsAppConfig({ status_conexao: statusConexao, session_name: match.name }, empId);
-
-      const numero = match.me?.id ? match.me.id.replace(/@.*/, '') : undefined;
-      return {
-        conectado,
-        status: conectado
-          ? `Conectado (${match.me?.pushName || numero || match.name})`
-          : `Status WAHA: ${match.status}`,
-        numero,
-        session: match.name,
-      };
-    } catch (err: any) {
+    if (!sessao) {
       this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
-      return { conectado: false, status: err?.message || 'Falha de conexão com a WAHA' };
+      return { conectado: false, status, session: nomeEfetivo };
     }
+
+    const conectado = sessao.status === 'WORKING';
+    const statusConexao = conectado
+      ? 'conectado'
+      : sessao.status === 'SCAN_QR_CODE'
+        ? 'qrcode'
+        : 'desconectado';
+    this.updateWhatsAppConfig(
+      { status_conexao: statusConexao, session_name: nomeEfetivo },
+      empId
+    );
+
+    const numero = extrairNumeroDaSessao(sessao);
+    return {
+      conectado,
+      status: conectado
+        ? `Conectado (${sessao.me?.pushName || numero || nomeEfetivo})`
+        : `Status WAHA da sessão "${nomeEfetivo}": ${sessao.status}`,
+      numero,
+      session: nomeEfetivo,
+    };
   }
 
   public async obterQrCodeWhatsApp(empresaId?: number): Promise<{
@@ -2476,91 +2652,19 @@ class AgendgestStore {
   }> {
     const empId = empresaId || this.state.empresaAtivaId || 1;
     const cfg = this.getWhatsAppConfig(empId);
-    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
-    const sessionName = (cfg.session_name || 'default').trim();
-    const headers = this.buildWahaHeaders(cfg);
 
-    try {
-      // Garante que a sessão exista e esteja iniciada
-      await fetch(`${baseUrl}/api/sessions`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ name: sessionName, start: true }),
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-
-      await fetch(`${baseUrl}/api/sessions/${encodeURIComponent(sessionName)}/start`, {
-        method: 'POST',
-        headers,
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-
-      const qrResp = await fetch(
-        `${baseUrl}/api/${encodeURIComponent(sessionName)}/auth/qr?format=image`,
-        {
-          headers: {
-            ...(cfg.api_key ? { 'X-Api-Key': cfg.api_key.trim() } : {}),
-            Accept: 'image/png',
-          },
-          signal: AbortSignal.timeout(10000),
-        }
-      );
-
-      if (qrResp.ok) {
-        const contentType = qrResp.headers.get('content-type') || '';
-        if (contentType.includes('image')) {
-          const blob = await qrResp.blob();
-          const dataUrl = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(String(reader.result || ''));
-            reader.readAsDataURL(blob);
-          });
-          this.updateWhatsAppConfig({ status_conexao: 'qrcode' }, empId);
-          return { ok: true, qrDataUrl: dataUrl, status: 'Escaneie o QR Code com o WhatsApp do estabelecimento.' };
-        }
-        const json = await qrResp.json().catch(() => ({}));
-        if (json?.data) {
-          this.updateWhatsAppConfig({ status_conexao: 'qrcode' }, empId);
-          return {
-            ok: true,
-            qrDataUrl: json.data.startsWith('data:') ? json.data : `data:image/png;base64,${json.data}`,
-            status: 'Escaneie o QR Code com o WhatsApp do estabelecimento.',
-          };
-        }
-      }
-
-      const errData = await qrResp.json().catch(() => ({}));
-      return {
-        ok: false,
-        status:
-          errData?.message ||
-          errData?.error ||
-          `Não foi possível gerar o QR Code (HTTP ${qrResp.status}). Verifique se o servidor WAHA suporta múltiplas sessões (WAHA Plus) ou use uma URL WAHA própria para este estabelecimento.`,
-      };
-    } catch (err: any) {
-      return { ok: false, status: err?.message || 'Erro ao solicitar QR Code da WAHA' };
-    }
+    const res = await obterQrCodeWaha(cfg, empId);
+    if (res.ok) this.updateWhatsAppConfig({ status_conexao: 'qrcode' }, empId);
+    return res;
   }
 
   public async desconectarWhatsApp(empresaId?: number): Promise<{ ok: boolean; status: string }> {
     const empId = empresaId || this.state.empresaAtivaId || 1;
     const cfg = this.getWhatsAppConfig(empId);
-    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
-    const sessionName = (cfg.session_name || 'default').trim();
-    try {
-      const resp = await fetch(`${baseUrl}/api/sessions/${encodeURIComponent(sessionName)}/logout`, {
-        method: 'POST',
-        headers: this.buildWahaHeaders(cfg),
-        signal: AbortSignal.timeout(8000),
-      });
-      this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
-      return {
-        ok: resp.ok,
-        status: resp.ok ? 'WhatsApp desconectado.' : `Status ${resp.status} ao desconectar.`,
-      };
-    } catch (err: any) {
-      return { ok: false, status: err?.message || 'Erro ao desconectar sessão WAHA' };
-    }
+
+    const res = await desconectarWaha(cfg, empId);
+    if (res.ok) this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
+    return res;
   }
 
   public async enviarMensagemTesteWhatsApp(
@@ -2573,28 +2677,21 @@ class AgendgestStore {
     const { e164 } = normalizarTelefone(telefone);
     if (!e164) return { ok: false, status: 'Número de telefone inválido' };
 
-    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
-    const sessionName = (cfg.session_name || 'default').trim();
+    const { nomeEfetivo } = await resolverSessaoWaha(cfg, empId);
 
-    try {
-      const resp = await fetch(`${baseUrl}/api/sendText`, {
-        method: 'POST',
-        headers: this.buildWahaHeaders(cfg),
-        body: JSON.stringify({
-          chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`,
-          text: `✅ Teste de conexão WAHA concluído com sucesso!\nEstabelecimento: *${emp.nome}*\nInstância: *${sessionName}*`,
-          session: sessionName,
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (resp.ok) return { ok: true, status: `Mensagem de teste enviada para +${e164}!` };
-      const data = await resp.json().catch(() => ({}));
-      return { ok: false, status: data?.message || data?.error || `WAHA retornou status ${resp.status}` };
-    } catch (err: any) {
-      return { ok: false, status: err?.message || 'Falha de conexão com a WAHA' };
-    }
+    return enviarTextoWaha(
+      cfg,
+      empId,
+      e164,
+      `✅ Teste de conexão WAHA concluído com sucesso!\nEstabelecimento: *${emp.nome}*\nInstância: *${nomeEfetivo}*`
+    );
   }
 
+  /**
+   * Dispara um evento de agendamento para o cliente E para o profissional
+   * responsável. Ambos são avisados — o cliente confirma presença e o
+   * profissional sabe que tem atendimento na agenda.
+   */
   public async dispararNotificacaoWhatsApp(
     idAgendamento: number,
     tipo: 'confirmacao' | 'lembrete' = 'confirmacao'
@@ -2614,7 +2711,7 @@ class AgendgestStore {
         ? ag.servicos_nomes.join(', ')
         : 'Serviço';
 
-    const msg = (template || '')
+    const base = (template || '')
       .replace(/{cliente}/g, ag.cliente_nome)
       .replace(/{servico}/g, servicoNome)
       .replace(/{barbeiro}/g, ag.profissional_nome)
@@ -2623,31 +2720,97 @@ class AgendgestStore {
       .replace(/{horario}/g, ag.horario_inicio)
       .replace(/{empresa}/g, emp.nome);
 
-    const { e164 } = normalizarTelefone(ag.cliente_telefone || emp.whatsapp);
-    if (!e164) return { ok: false, status: 'Telefone inválido' };
+    const profissional = this.state.profissionais.find(
+      (p) => p.id === ag.id_profissional && p.id_empresa === ag.id_empresa
+    );
 
-    const vpsUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
+    // ── Destinatário 1: cliente ───────────────────────────────────────────────
+    const { e164: clienteE164 } = normalizarTelefone(ag.cliente_telefone || emp.whatsapp);
+    let clienteOk = false;
+    let clienteStatus = 'Telefone do cliente inválido';
 
-    try {
-      const resp = await fetch(`${vpsUrl}/api/sendText`, {
-        method: 'POST',
-        headers: this.buildWahaHeaders(cfg),
-        body: JSON.stringify({
-          chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`,
-          text: msg,
-          session: cfg.session_name || 'default',
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (resp.ok) {
-        return { ok: true, status: 'Notificação enviada com sucesso!' };
-      }
-      const data = await resp.json().catch(() => ({}));
-      return { ok: false, status: data.message || data.error || `Motor retornou status ${resp.status}` };
-    } catch (err: any) {
-      return { ok: false, status: err.message || 'Falha de conexão com o motor' };
+    if (clienteE164) {
+      const res = await enviarTextoWaha(cfg, ag.id_empresa, clienteE164, base);
+      clienteOk = res.ok;
+      clienteStatus = res.status;
     }
+
+    // ── Destinatário 2: profissional responsável ──────────────────────────────
+    let profissionalOk = false;
+    let profissionalStatus = 'Profissional sem telefone cadastrado';
+
+    const telProf = profissional?.telefone || '';
+    const { e164: profE164 } = normalizarTelefone(telProf);
+    if (profE164) {
+      const msgProf =
+        tipo === 'confirmacao'
+          ? `🔔 *Novo agendamento — ${emp.nome}*\n\n` +
+            `👤 Cliente: *${ag.cliente_nome}*\n` +
+            `📞 ${ag.cliente_telefone}\n` +
+            `✂️ Serviço: *${servicoNome}*\n` +
+            `📅 Data: *${ag.data.split('-').reverse().join('/')}*\n` +
+            `⏰ Horário: *${ag.horario_inicio}*`
+          : `🔔 *Lembrete de agenda — ${emp.nome}*\n\n` +
+            `Você tem atendimento às *${ag.horario_inicio}* com *${ag.cliente_nome}*.\n` +
+            `✂️ ${servicoNome}`;
+      const res = await enviarTextoWaha(cfg, ag.id_empresa, profE164, msgProf);
+      profissionalOk = res.ok;
+      profissionalStatus = res.status;
+    }
+
+    if (clienteOk && profissionalOk) {
+      return { ok: true, status: 'Notificação enviada para cliente e profissional!' };
+    }
+    if (clienteOk || profissionalOk) {
+      const partes = [
+        clienteOk ? 'cliente' : `cliente (${clienteStatus})`,
+        profissionalOk ? 'profissional' : `profissional (${profissionalStatus})`,
+      ];
+      return {
+        ok: true,
+        status: `Notificação enviada parcialmente: ${partes.join(' e ')}.`,
+      };
+    }
+    return {
+      ok: false,
+      status: `Falha no envio. Cliente: ${clienteStatus}. Profissional: ${profissionalStatus}.`,
+    };
+  }
+
+  /**
+   * Notifica cliente e profissional sobre o cancelamento de um agendamento.
+   * Mesma mecânica da confirmação, com o texto de cancelamento.
+   */
+  public async notificarCancelamentoWhatsApp(
+    idAgendamento: number,
+    motivo?: string
+  ): Promise<{ ok: boolean; status: string }> {
+    const ag = this.state.agendamentos.find((a) => a.id === idAgendamento);
+    if (!ag) return { ok: false, status: 'Agendamento não encontrado' };
+
+    const emp = this.getEmpresa(ag.id_empresa);
+    const cfg = this.getWhatsAppConfig(ag.id_empresa);
+    if (!cfg.habilitado) {
+      return { ok: false, status: 'WhatsApp desabilitado para este estabelecimento' };
+    }
+
+    const servicoNome =
+      ag.servicos_nomes && ag.servicos_nomes.length > 0 ? ag.servicos_nomes.join(', ') : 'Serviço';
+    const dataBr = ag.data.split('-').reverse().join('/');
+
+    const msgCliente = `❌ *Agendamento cancelado — ${emp.nome}*\n\n` +
+      `Olá ${ag.cliente_nome}, seu horário foi cancelado.\n\n` +
+      `📅 Data: *${dataBr}*\n⏰ Horário: *${ag.horario_inicio}*\n` +
+      `✂️ Serviço: *${servicoNome}*\n👤 Profissional: *${ag.profissional_nome}*` +
+      (motivo ? `\n\n📝 Motivo: _${motivo}_` : '') +
+      `\n\nFale com a gente para remarcar.`;
+
+    const msgProfissional = `🚫 *Agendamento cancelado — ${emp.nome}*\n\n` +
+      `O horário das *${ag.horario_inicio}* (${dataBr}) com *${ag.cliente_nome}* foi cancelado.` +
+      (motivo ? `\n\n📝 Motivo: _${motivo}_` : '') +
+      `\n\n📞 Cliente: ${ag.cliente_telefone || 'não informado'}`;
+
+    return this.notificarDuasPartes(ag, cfg, msgCliente, msgProfissional);
   }
 
   public abrirComanda(clienteNome: string, idAgendamento?: number, idCliente?: number): Comanda {

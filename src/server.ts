@@ -7,6 +7,95 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
+// ─── Proxy do motor WhatsApp (WAHA) ──────────────────────────────────────────
+// A página é servida em HTTPS (Lovable). O browser bloqueia qualquer fetch
+// direto para http://5.222.41.38:3010 (Mixed Content). Este proxy roda no
+// servidor, na MESMA origem da página, e repassa a chamada ao WAHA —
+// resolvendo o bloqueio sem exigir SSL no VPS.
+
+const WAHA_DEFAULT_BASE = 'http://5.222.41.38:3010';
+
+// Only these hosts may be reached through the proxy (SSRF guard).
+const WAHA_ALLOWED_HOSTS = new Set(
+  (process.env.WAHA_ALLOWED_HOSTS || '5.222.41.38,localhost,127.0.0.1')
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
+);
+
+function jsonResponse(payload: unknown, status: number): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': '*',
+      'cache-control': 'no-store',
+    },
+  });
+}
+
+async function proxyWaha(request: Request, url: URL): Promise<Response> {
+  const requestedBase = url.searchParams.get('base');
+  const base = (requestedBase || process.env.WAHA_BASE_URL || WAHA_DEFAULT_BASE)
+    .trim()
+    .replace(/\/+$/, '');
+
+  let target: URL;
+  try {
+    target = new URL(base);
+  } catch {
+    return jsonResponse({ error: 'URL do servidor WAHA inválida.' }, 400);
+  }
+
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+    return jsonResponse({ error: 'Protocolo não permitido no proxy WAHA.' }, 400);
+  }
+  if (!WAHA_ALLOWED_HOSTS.has(target.hostname)) {
+    return jsonResponse({ error: `Host WAHA não autorizado: ${target.hostname}` }, 403);
+  }
+
+  // /api/waha/sessions/x/start  ->  <base>/api/sessions/x/start
+  const suffix = url.pathname.slice('/api/waha'.length) || '/';
+  const forwarded = new URLSearchParams(url.searchParams);
+  forwarded.delete('base');
+  const qs = forwarded.toString();
+  const targetUrl = `${target.origin}/api${suffix}${qs ? `?${qs}` : ''}`;
+
+  const apiKey = request.headers.get('X-Api-Key') || process.env.WAHA_API_KEY || '';
+  const headers: Record<string, string> = { Accept: request.headers.get('Accept') || '*/*' };
+  if (apiKey) headers['X-Api-Key'] = apiKey;
+  const contentType = request.headers.get('Content-Type');
+  if (contentType) headers['Content-Type'] = contentType;
+
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+
+  try {
+    const upstream = await fetch(targetUrl, {
+      method: request.method,
+      headers,
+      body: hasBody ? await request.text() : undefined,
+      signal: AbortSignal.timeout(30000),
+    });
+
+    const payload = await upstream.arrayBuffer();
+    const outHeaders = new Headers();
+    const upstreamType = upstream.headers.get('content-type');
+    outHeaders.set('content-type', upstreamType || 'application/octet-stream');
+    outHeaders.set('cache-control', 'no-store');
+    outHeaders.set('access-control-allow-origin', '*');
+
+    return new Response(payload, { status: upstream.status, headers: outHeaders });
+  } catch (error) {
+    return jsonResponse(
+      {
+        error: 'Falha ao falar com o motor WAHA',
+        message: error instanceof Error ? error.message : String(error),
+      },
+      502
+    );
+  }
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {
@@ -77,6 +166,11 @@ export default {
             },
           },
         );
+      }
+
+      // API: Proxy do motor WhatsApp (WAHA) — resolve Mixed Content HTTPS->HTTP
+      if (url.pathname === "/api/waha" || url.pathname.startsWith("/api/waha/")) {
+        return proxyWaha(request, url);
       }
 
       // API: Webhook para o WhatsApp Motor na VPS
