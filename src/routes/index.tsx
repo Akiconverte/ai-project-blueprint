@@ -42,10 +42,11 @@ function DashboardPage() {
   const [metrics, setMetrics] = useState(agendgestStore.getDashboardMetrics());
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setEmpresa(agendgestStore.getEmpresa());
       setMetrics(agendgestStore.getDashboardMetrics());
     });
+    return () => { unsub(); };
   }, []);
 
   const handleAtualizarStatus = (id: number, status: StatusAgendamento) => {
@@ -54,7 +55,7 @@ function DashboardPage() {
   };
 
   const handleAbrirComanda = (ag: Agendamento) => {
-    const comanda = agendgestStore.abrirComanda(ag.cliente_nome, ag.id, ag.id_cliente);
+    agendgestStore.abrirComanda(ag.cliente_nome, ag.id, Number(ag.id_cliente) || undefined);
     toast.success(`Comanda aberta com sucesso!`);
     void navigate({ to: '/comandas' });
   };
@@ -66,6 +67,7 @@ function DashboardPage() {
   };
 
   const statusBadges: Record<StatusAgendamento, { label: string; className: string }> = {
+    pendente: { label: 'Pendente', className: 'bg-[#ffaa05]/10 text-[#ffaa05] border-[#ffaa05]/25' },
     agendado: { label: 'Agendado', className: 'bg-[#7366ff]/10 text-[#7366ff] border-[#7366ff]/25' },
     confirmado: { label: 'Confirmado', className: 'bg-[#54ba4a]/10 text-[#54ba4a] border-[#54ba4a]/25' },
     em_atendimento: { label: 'Em Atendimento', className: 'bg-[#16c7f9]/15 text-[#16c7f9] border-[#16c7f9]/30 animate-pulse' },

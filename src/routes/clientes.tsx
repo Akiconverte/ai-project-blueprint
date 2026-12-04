@@ -58,10 +58,11 @@ function ClientesPage() {
   const moeda = empresa.moeda || 'Bs.';
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setEmpresa(agendgestStore.getEmpresa());
       setClientes(agendgestStore.getClientes());
     });
+    return () => { unsub(); };
   }, []);
 
   const clientesRetencao = agendgestStore.getClientesRetencao(diasFiltro);
@@ -103,7 +104,7 @@ function ClientesPage() {
     setNome(c.nome);
     setTelefone(c.telefone);
     setEmail(c.email || '');
-    setObservacoes(c.observacoes || '');
+    setObservacoes(c.observacao || '');
     setModalAberto(true);
   };
 
@@ -118,16 +119,16 @@ function ClientesPage() {
       agendgestStore.updateCliente(clienteEdicao.id, {
         nome,
         telefone,
-        email: email || undefined,
-        observacoes: observacoes || undefined,
+        email: email || '',
+        observacao: observacoes || '',
       });
       toast.success('Cliente atualizado com sucesso!');
     } else {
       agendgestStore.addCliente({
         nome,
         telefone,
-        email: email || undefined,
-        observacoes: observacoes || undefined,
+        email: email || '',
+        observacao: observacoes || '',
       });
       toast.success('Cliente cadastrado com sucesso!');
     }
@@ -232,9 +233,9 @@ function ClientesPage() {
                               </div>
                               <div>
                                 <p className="font-bold text-[#242934] text-xs">{cli.nome}</p>
-                                {cli.observacoes && (
+                                {cli.observacao && (
                                   <p className="text-[10px] text-slate-400 italic truncate max-w-[200px]">
-                                    {cli.observacoes}
+                                    {cli.observacao}
                                   </p>
                                 )}
                               </div>
@@ -248,7 +249,7 @@ function ClientesPage() {
 
                           <td className="p-4 text-center">
                             <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100 font-mono text-[10px]">
-                              {cli.total_visitas || 0} visitas
+                              {cli.total_agendamentos || 0} visitas
                             </Badge>
                           </td>
 
@@ -349,7 +350,7 @@ function ClientesPage() {
                         <tr key={cli.id} className="hover:bg-slate-50/50 transition">
                           <td className="p-4">
                             <p className="font-bold text-[#242934] text-xs">{cli.nome}</p>
-                            <p className="text-[10px] text-slate-400">Total {cli.total_visitas || 0} visitas registradas</p>
+                            <p className="text-[10px] text-slate-400">Total {cli.total_agendamentos || 0} visitas registradas</p>
                           </td>
                           <td className="p-4 font-mono text-slate-600">
                             {cli.telefone}

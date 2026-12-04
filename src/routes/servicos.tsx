@@ -41,7 +41,7 @@ function ServicosPage() {
 
   // Form State
   const [nome, setNome] = useState('');
-  const [categoria, setCategoria] = useState<CategoriaServico>('cabelo');
+  const [categoria, setCategoria] = useState<string>('cabelo');
   const [preco, setPreco] = useState<number>(45);
   const [duracao, setDuracao] = useState<number>(30);
   const [comissao, setComissao] = useState<number>(50);
@@ -49,9 +49,10 @@ function ServicosPage() {
   const [fotoUrl, setFotoUrl] = useState('');
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setServicos(agendgestStore.getServicos());
     });
+    return () => { unsub(); };
   }, []);
 
   const categorias: { key: string; label: string }[] = [
@@ -82,7 +83,7 @@ function ServicosPage() {
   const abrirModalEditar = (s: Servico) => {
     setServicoEdicao(s);
     setNome(s.nome);
-    setCategoria(s.categoria);
+    setCategoria(s.categoria || 'cabelo');
     setPreco(s.preco);
     setDuracao(s.duracao_minutos);
     setComissao(s.comissao_percentual);
@@ -111,6 +112,7 @@ function ServicosPage() {
       toast.success('Serviço atualizado com sucesso!');
     } else {
       agendgestStore.addServico({
+        id_categoria: 1,
         nome,
         categoria,
         preco: Number(preco),
@@ -243,7 +245,7 @@ function ServicosPage() {
                 <Label className="text-slate-600">Categoria</Label>
                 <select
                   value={categoria}
-                  onChange={(e) => setCategoria(e.target.value as CategoriaServico)}
+                  onChange={(e) => setCategoria(e.target.value)}
                   className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white font-semibold text-[#242934]"
                 >
                   <option value="cabelo">Cabelo</option>

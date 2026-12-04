@@ -1026,9 +1026,9 @@ export const DADOS_INICIAIS_COMANDAS: Comanda[] = [
         item_id: 1,
         nome: 'Corte Clásico Caballero',
         quantidade: 1,
-        valor_unitario: 60,
+        preco_unitario: 60,
         subtotal: 60,
-        profissional_id: 1,
+        id_profissional: 1,
         profissional_nome: 'Carlos "El Maestro" Mendoza',
         comissao_percentual: 50,
       },
@@ -1038,17 +1038,17 @@ export const DADOS_INICIAIS_COMANDAS: Comanda[] = [
         item_id: 1,
         nome: 'Cera Fijadora Efecto Mate 100g',
         quantidade: 1,
-        valor_unitario: 85,
+        preco_unitario: 85,
         subtotal: 85,
         comissao_percentual: 10,
       },
     ],
     subtotal: 145,
     desconto: 0,
-    total: 145,
+    valor_total: 145,
     status: 'paga',
-    data_abertura: hojeISO(),
-    data_fechamento: hojeISO(),
+    dt_abertura: hojeISO(),
+    dt_fechamento: hojeISO(),
     forma_pagamento: 'pix',
   },
   {
@@ -1065,18 +1065,18 @@ export const DADOS_INICIAIS_COMANDAS: Comanda[] = [
         item_id: 4,
         nome: 'Combo Imperial (Corte + Barba + Exfoliación)',
         quantidade: 1,
-        valor_unitario: 110,
+        preco_unitario: 110,
         subtotal: 110,
-        profissional_id: 1,
+        id_profissional: 1,
         profissional_nome: 'Carlos "El Maestro" Mendoza',
         comissao_percentual: 50,
       },
     ],
     subtotal: 110,
     desconto: 0,
-    total: 110,
+    valor_total: 110,
     status: 'aberta',
-    data_abertura: hojeISO(),
+    dt_abertura: hojeISO(),
   },
 
   // ── Salão de Beleza (Empresa 2)
@@ -1094,9 +1094,9 @@ export const DADOS_INICIAIS_COMANDAS: Comanda[] = [
         item_id: 12,
         nome: 'Botóx Capilar Reconstructor con Ácido Hialurónico',
         quantidade: 1,
-        valor_unitario: 220,
+        preco_unitario: 220,
         subtotal: 220,
-        profissional_id: 5,
+        id_profissional: 5,
         profissional_nome: 'Mariana Justiniano',
         comissao_percentual: 45,
       },
@@ -1106,17 +1106,17 @@ export const DADOS_INICIAIS_COMANDAS: Comanda[] = [
         item_id: 9,
         nome: 'Sérum Óleo Reparador de Puntas con Argán & Macadamia 50ml',
         quantidade: 1,
-        valor_unitario: 110,
+        preco_unitario: 110,
         subtotal: 110,
         comissao_percentual: 12,
       },
     ],
     subtotal: 330,
     desconto: 0,
-    total: 330,
+    valor_total: 330,
     status: 'paga',
-    data_abertura: hojeISO(),
-    data_fechamento: hojeISO(),
+    dt_abertura: hojeISO(),
+    dt_fechamento: hojeISO(),
     forma_pagamento: 'pix',
   },
   {
@@ -1133,18 +1133,18 @@ export const DADOS_INICIAIS_COMANDAS: Comanda[] = [
         item_id: 11,
         nome: 'Balayage Iluminado & Matización Personalizada',
         quantidade: 1,
-        valor_unitario: 380,
+        preco_unitario: 380,
         subtotal: 380,
-        profissional_id: 4,
+        id_profissional: 4,
         profissional_nome: 'Sofía Valenzuela',
         comissao_percentual: 50,
       },
     ],
     subtotal: 380,
     desconto: 0,
-    total: 380,
+    valor_total: 380,
     status: 'aberta',
-    data_abertura: hojeISO(),
+    dt_abertura: hojeISO(),
   },
 ];
 
@@ -1352,10 +1352,10 @@ export const DADOS_INICIAIS_WHATSAPP: Record<number, WhatsAppConfig> = {
   1: {
     id_empresa: 1,
     habilitado: true,
-    instancia_nome: 'agendgest-master',
+    instancia_nome: 'imperio-barbershop',
     status_conexao: 'conectado',
-    servidor_url: 'https://waha.seudokploy.com',
-    api_key: '',
+    servidor_url: 'http://5.222.41.38:3010',
+    api_key: 'akiconverte123',
     session_name: 'default',
     template_confirmacao:
       'Olá {cliente}! 💈 Seu agendamento na *{empresa}* está confirmado.\n\n📅 Data: *{data}*\n⏰ Horário: *{horario}*\n✂️ Serviço: *{servico}*\n👤 Profissional: *{profissional}*\n\nAguardamos sua presença!',
@@ -1363,6 +1363,21 @@ export const DADOS_INICIAIS_WHATSAPP: Record<number, WhatsAppConfig> = {
       'Olá {cliente}! 🔔 Lembramos do seu agendamento hoje em *{empresa}* às *{horario}* com *{profissional}*.\n\nNos vemos em breve!',
     template_pos_atendimento:
       'Obrigado pela visita, {cliente}! 🙏 Foi um prazer atendê-lo em *{empresa}*. Esperamos você novamente em breve!',
+  },
+  2: {
+    id_empresa: 2,
+    habilitado: true,
+    instancia_nome: 'luminary-salon',
+    status_conexao: 'desconectado',
+    servidor_url: 'http://5.222.41.38:3010',
+    api_key: 'akiconverte123',
+    session_name: 'empresa_2',
+    template_confirmacao:
+      'Olá {cliente}! ✨ Seu agendamento na *{empresa}* está confirmado.\n\n📅 Data: *{data}*\n⏰ Horário: *{horario}*\n💆‍♀️ Serviço: *{servico}*\n👤 Profissional: *{profissional}*\n\nEsperamos você!',
+    template_lembrete:
+      'Olá {cliente}! 🔔 Lembramos do seu horário hoje em *{empresa}* às *{horario}* com *{profissional}*.',
+    template_pos_atendimento:
+      'Obrigado pela visita, {cliente}! 💖 Foi um prazer cuidar de você em *{empresa}*!',
   },
 };
 
@@ -1617,12 +1632,14 @@ class AgendgestStore {
       this.state.whatsapp[targetId] || {
         id_empresa: targetId,
         habilitado: true,
-        instancia_nome: targetId === 1 ? 'imperio-barbershop' : 'luminary-salon',
+        instancia_nome: `empresa-${targetId}`,
         status_conexao: 'desconectado',
-        servidor_url: 'http://localhost:3001',
-        template_confirmacao: 'Turno confirmado en {empresa} para {cliente} a las {horario}.',
-        template_lembrete: 'Recordatorio de turno hoy en {empresa}.',
-        template_pos_atendimento: '¡Gracias por visitarnos {cliente}!',
+        servidor_url: 'http://5.222.41.38:3010',
+        api_key: 'akiconverte123',
+        session_name: targetId === 1 ? 'default' : `empresa_${targetId}`,
+        template_confirmacao: 'Olá {cliente}! Seu agendamento em {empresa} está confirmado para {data} às {horario}.',
+        template_lembrete: 'Olá {cliente}! Lembrete do seu horário hoje em {empresa} às {horario}.',
+        template_pos_atendimento: 'Obrigado pela visita, {cliente}! Esperamos você novamente em {empresa}.',
       }
     );
   };
@@ -1861,9 +1878,9 @@ class AgendgestStore {
       itens: [],
       subtotal: 0,
       desconto: 0,
-      total: 0,
+      valor_total: 0,
       status: 'aberta',
-      data_abertura: hojeISO(),
+      dt_abertura: hojeISO(),
     };
     this.state.comandas.push(nova);
     this.salvar();
@@ -1877,11 +1894,11 @@ class AgendgestStore {
     const idx = this.state.comandas.findIndex((c) => c.id === comandaId);
     if (idx === -1) return;
     const c = this.state.comandas[idx];
-    const subtotal = item.quantidade * item.valor_unitario;
+    const subtotal = item.quantidade * item.preco_unitario;
     const novoItem: ComandaItem = { ...item, id: `i_${Date.now()}`, subtotal };
     c.itens.push(novoItem);
     c.subtotal = c.itens.reduce((acc, i) => acc + i.subtotal, 0);
-    c.total = c.subtotal - c.desconto;
+    c.valor_total = Math.max(0, c.subtotal - c.desconto);
 
     if (item.tipo === 'produto') {
       const prodIdx = this.state.produtos.findIndex((p) => p.id === item.item_id);
@@ -1908,16 +1925,20 @@ class AgendgestStore {
     }
     c.itens = c.itens.filter((i) => i.id !== itemId);
     c.subtotal = c.itens.reduce((acc, i) => acc + i.subtotal, 0);
-    c.total = c.subtotal - c.desconto;
+    c.valor_total = Math.max(0, c.subtotal - c.desconto);
     this.salvar();
   }
 
-  public fecharComanda(comandaId: number, formaPagamento: string) {
+  public fecharComanda(comandaId: number, formaPagamento: string, desconto?: number) {
     const idx = this.state.comandas.findIndex((c) => c.id === comandaId);
     if (idx === -1) return;
     const c = this.state.comandas[idx];
+    if (typeof desconto === 'number' && desconto >= 0) {
+      c.desconto = desconto;
+      c.valor_total = Math.max(0, c.subtotal - desconto);
+    }
     c.status = 'paga';
-    c.data_fechamento = hojeISO();
+    c.dt_fechamento = hojeISO();
     c.forma_pagamento = formaPagamento;
 
     if (c.id_agendamento) {
@@ -1933,7 +1954,7 @@ class AgendgestStore {
       tipo: 'receita',
       categoria: 'Serviços & Produtos',
       descricao: `Comanda #${String(c.numero).padStart(4, '0')} - ${c.cliente_nome}`,
-      valor: c.total,
+      valor: c.valor_total,
       data_vencimento: hojeISO(),
       data_pagamento: hojeISO(),
       status: 'pago',
@@ -1946,13 +1967,13 @@ class AgendgestStore {
     if (caixaAtivo) {
       const f = (formaPagamento || '').toLowerCase();
       if (f.includes('dinheiro') || f.includes('efectivo')) {
-        caixaAtivo.total_dinheiro += c.total;
+        caixaAtivo.total_dinheiro += c.valor_total;
       } else if (f.includes('pix') || f.includes('qr')) {
-        caixaAtivo.total_pix += c.total;
+        caixaAtivo.total_pix += c.valor_total;
       } else if (f.includes('debito')) {
-        caixaAtivo.total_cartao_debito += c.total;
+        caixaAtivo.total_cartao_debito += c.valor_total;
       } else {
-        caixaAtivo.total_cartao_credito += c.total;
+        caixaAtivo.total_cartao_credito += c.valor_total;
       }
     }
 
@@ -1963,14 +1984,14 @@ class AgendgestStore {
     if (cliIdx !== -1) {
       const cl = this.state.clientes[cliIdx];
       cl.ultima_visita = hojeISO();
-      cl.total_gasto = (cl.total_gasto || 0) + c.total;
+      cl.total_gasto = (cl.total_gasto || 0) + c.valor_total;
       cl.total_agendamentos = (cl.total_agendamentos || 0) + 1;
     }
 
     // Gera comissões dos profissionais pelos serviços e produtos
     const profsEmp = this.state.profissionais.filter((p) => p.id_empresa === empId);
     c.itens.forEach((item) => {
-      let profId = item.id_profissional || item.profissional_id;
+      let profId = item.id_profissional;
       let profNome = item.profissional_nome;
       let percentual = item.comissao_percentual;
 
@@ -2053,12 +2074,12 @@ class AgendgestStore {
     this.salvar();
   }
 
-  public pagarTodasComissoesProfissional(idProfissional: number, empresaId?: number) {
+  public pagarTodasComissoesProfissional(idProfissional: number, empresaId?: number): number {
     const empId = empresaId || this.state.empresaAtivaId || 1;
     const pendentes = this.state.comissoes.filter(
       (c) => c.id_empresa === empId && c.id_profissional === idProfissional && c.status === 'pendente'
     );
-    if (pendentes.length === 0) return;
+    if (pendentes.length === 0) return 0;
 
     const total = pendentes.reduce((acc, c) => acc + c.valor_comissao, 0);
     const profNome = pendentes[0]?.profissional_nome || 'Profesional';
@@ -2081,7 +2102,14 @@ class AgendgestStore {
       forma_pagamento: 'pix',
     });
     this.salvar();
+    return Number(total.toFixed(2));
   }
+
+  public pagarComissoesProfissional = (idProfissional: number, empresaId?: number): number =>
+    this.pagarTodasComissoesProfissional(idProfissional, empresaId);
+
+  public pagarComanda = (comandaId: number, formaPagamento: string, desconto?: number) =>
+    this.fecharComanda(comandaId, formaPagamento, desconto);
 
   public addTransacaoFinanceira(
     dados: Omit<TransacaoFinanceira, 'id' | 'id_empresa'>,
@@ -2321,7 +2349,7 @@ class AgendgestStore {
     const agsHoje = this.getAgendamentos(empId).filter((a) => a.data === hoje);
     const concluidosHoje = agsHoje.filter((a) => a.status === 'concluido').length;
     const faturamentoHoje = this.getFinanceiro(empId)
-      .filter((t) => t.tipo === 'receita' && t.data === hoje)
+      .filter((t) => t.tipo === 'receita' && (t.data_pagamento || t.data_vencimento || t.data) === hoje)
       .reduce((acc, t) => acc + t.valor, 0);
 
     const ticketMedio =
@@ -2353,17 +2381,218 @@ class AgendgestStore {
     const template =
       tipo === 'confirmacao' ? cfg.template_confirmacao : cfg.template_lembrete;
 
+    const servicoNome =
+      ag.servicos_nomes && ag.servicos_nomes.length > 0
+        ? ag.servicos_nomes.join(', ')
+        : 'Serviço';
+
     const msg = (template || '')
-      .replace('{cliente}', ag.cliente_nome)
-      .replace('{servico}', ag.servico_nome)
-      .replace('{barbeiro}', ag.profissional_nome)
-      .replace('{profissional}', ag.profissional_nome)
-      .replace('{data}', ag.data.split('-').reverse().join('/'))
-      .replace('{horario}', ag.horario_inicio)
-      .replace('{empresa}', emp.nome);
+      .replace(/{cliente}/g, ag.cliente_nome)
+      .replace(/{servico}/g, servicoNome)
+      .replace(/{barbeiro}/g, ag.profissional_nome)
+      .replace(/{profissional}/g, ag.profissional_nome)
+      .replace(/{data}/g, ag.data.split('-').reverse().join('/'))
+      .replace(/{horario}/g, ag.horario_inicio)
+      .replace(/{empresa}/g, emp.nome);
 
     const { e164 } = normalizarTelefone(ag.cliente_telefone || emp.whatsapp);
     return `https://wa.me/${e164}?text=${encodeURIComponent(msg)}`;
+  }
+
+  private buildWahaHeaders(cfg: WhatsAppConfig): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      ...(cfg.api_key ? { 'X-Api-Key': cfg.api_key.trim() } : {}),
+    };
+  }
+
+  public async verificarStatusWhatsApp(empresaId?: number): Promise<{
+    conectado: boolean;
+    status: string;
+    numero?: string;
+    session?: string;
+    tier?: string;
+  }> {
+    const empId = empresaId || this.state.empresaAtivaId || 1;
+    const cfg = this.getWhatsAppConfig(empId);
+    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
+    const sessionName = (cfg.session_name || 'default').trim();
+
+    try {
+      const resp = await fetch(`${baseUrl}/api/sessions?all=true`, {
+        headers: this.buildWahaHeaders(cfg),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!resp.ok) {
+        this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
+        return { conectado: false, status: `Erro HTTP ${resp.status} da WAHA` };
+      }
+      const sessions = (await resp.json()) as Array<{
+        name: string;
+        status: string;
+        me?: { id?: string; pushName?: string };
+      }>;
+
+      const match =
+        sessions.find((s) => s.name === sessionName) ||
+        (sessionName === 'default' && sessions.length === 1 ? sessions[0] : undefined);
+
+      if (!match) {
+        this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
+        return {
+          conectado: false,
+          status: `Sessão "${sessionName}" ainda não iniciada neste servidor WAHA`,
+          session: sessionName,
+        };
+      }
+
+      const conectado = match.status === 'WORKING';
+      const statusConexao = conectado
+        ? 'conectado'
+        : match.status === 'SCAN_QR_CODE'
+          ? 'qrcode'
+          : 'desconectado';
+      this.updateWhatsAppConfig({ status_conexao: statusConexao, session_name: match.name }, empId);
+
+      const numero = match.me?.id ? match.me.id.replace(/@.*/, '') : undefined;
+      return {
+        conectado,
+        status: conectado
+          ? `Conectado (${match.me?.pushName || numero || match.name})`
+          : `Status WAHA: ${match.status}`,
+        numero,
+        session: match.name,
+      };
+    } catch (err: any) {
+      this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
+      return { conectado: false, status: err?.message || 'Falha de conexão com a WAHA' };
+    }
+  }
+
+  public async obterQrCodeWhatsApp(empresaId?: number): Promise<{
+    ok: boolean;
+    qrDataUrl?: string;
+    status: string;
+  }> {
+    const empId = empresaId || this.state.empresaAtivaId || 1;
+    const cfg = this.getWhatsAppConfig(empId);
+    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
+    const sessionName = (cfg.session_name || 'default').trim();
+    const headers = this.buildWahaHeaders(cfg);
+
+    try {
+      // Garante que a sessão exista e esteja iniciada
+      await fetch(`${baseUrl}/api/sessions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: sessionName, start: true }),
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+
+      await fetch(`${baseUrl}/api/sessions/${encodeURIComponent(sessionName)}/start`, {
+        method: 'POST',
+        headers,
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+
+      const qrResp = await fetch(
+        `${baseUrl}/api/${encodeURIComponent(sessionName)}/auth/qr?format=image`,
+        {
+          headers: {
+            ...(cfg.api_key ? { 'X-Api-Key': cfg.api_key.trim() } : {}),
+            Accept: 'image/png',
+          },
+          signal: AbortSignal.timeout(10000),
+        }
+      );
+
+      if (qrResp.ok) {
+        const contentType = qrResp.headers.get('content-type') || '';
+        if (contentType.includes('image')) {
+          const blob = await qrResp.blob();
+          const dataUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ''));
+            reader.readAsDataURL(blob);
+          });
+          this.updateWhatsAppConfig({ status_conexao: 'qrcode' }, empId);
+          return { ok: true, qrDataUrl: dataUrl, status: 'Escaneie o QR Code com o WhatsApp do estabelecimento.' };
+        }
+        const json = await qrResp.json().catch(() => ({}));
+        if (json?.data) {
+          this.updateWhatsAppConfig({ status_conexao: 'qrcode' }, empId);
+          return {
+            ok: true,
+            qrDataUrl: json.data.startsWith('data:') ? json.data : `data:image/png;base64,${json.data}`,
+            status: 'Escaneie o QR Code com o WhatsApp do estabelecimento.',
+          };
+        }
+      }
+
+      const errData = await qrResp.json().catch(() => ({}));
+      return {
+        ok: false,
+        status:
+          errData?.message ||
+          errData?.error ||
+          `Não foi possível gerar o QR Code (HTTP ${qrResp.status}). Verifique se o servidor WAHA suporta múltiplas sessões (WAHA Plus) ou use uma URL WAHA própria para este estabelecimento.`,
+      };
+    } catch (err: any) {
+      return { ok: false, status: err?.message || 'Erro ao solicitar QR Code da WAHA' };
+    }
+  }
+
+  public async desconectarWhatsApp(empresaId?: number): Promise<{ ok: boolean; status: string }> {
+    const empId = empresaId || this.state.empresaAtivaId || 1;
+    const cfg = this.getWhatsAppConfig(empId);
+    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
+    const sessionName = (cfg.session_name || 'default').trim();
+    try {
+      const resp = await fetch(`${baseUrl}/api/sessions/${encodeURIComponent(sessionName)}/logout`, {
+        method: 'POST',
+        headers: this.buildWahaHeaders(cfg),
+        signal: AbortSignal.timeout(8000),
+      });
+      this.updateWhatsAppConfig({ status_conexao: 'desconectado' }, empId);
+      return {
+        ok: resp.ok,
+        status: resp.ok ? 'WhatsApp desconectado.' : `Status ${resp.status} ao desconectar.`,
+      };
+    } catch (err: any) {
+      return { ok: false, status: err?.message || 'Erro ao desconectar sessão WAHA' };
+    }
+  }
+
+  public async enviarMensagemTesteWhatsApp(
+    telefone: string,
+    empresaId?: number
+  ): Promise<{ ok: boolean; status: string }> {
+    const empId = empresaId || this.state.empresaAtivaId || 1;
+    const emp = this.getEmpresa(empId);
+    const cfg = this.getWhatsAppConfig(empId);
+    const { e164 } = normalizarTelefone(telefone);
+    if (!e164) return { ok: false, status: 'Número de telefone inválido' };
+
+    const baseUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
+    const sessionName = (cfg.session_name || 'default').trim();
+
+    try {
+      const resp = await fetch(`${baseUrl}/api/sendText`, {
+        method: 'POST',
+        headers: this.buildWahaHeaders(cfg),
+        body: JSON.stringify({
+          chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`,
+          text: `✅ Teste de conexão WAHA concluído com sucesso!\nEstabelecimento: *${emp.nome}*\nInstância: *${sessionName}*`,
+          session: sessionName,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (resp.ok) return { ok: true, status: `Mensagem de teste enviada para +${e164}!` };
+      const data = await resp.json().catch(() => ({}));
+      return { ok: false, status: data?.message || data?.error || `WAHA retornou status ${resp.status}` };
+    } catch (err: any) {
+      return { ok: false, status: err?.message || 'Falha de conexão com a WAHA' };
+    }
   }
 
   public async dispararNotificacaoWhatsApp(
@@ -2375,13 +2604,15 @@ class AgendgestStore {
 
     const emp = this.getEmpresa(ag.id_empresa);
     const cfg = this.getWhatsAppConfig(ag.id_empresa);
+    if (!cfg.habilitado) return { ok: false, status: 'WhatsApp desabilitado para este estabelecimento' };
+
     const template =
       tipo === 'confirmacao' ? cfg.template_confirmacao : cfg.template_lembrete;
 
     const servicoNome =
       ag.servicos_nomes && ag.servicos_nomes.length > 0
         ? ag.servicos_nomes.join(', ')
-        : ag.servico_nome || 'Serviço';
+        : 'Serviço';
 
     const msg = (template || '')
       .replace(/{cliente}/g, ag.cliente_nome)
@@ -2395,59 +2626,52 @@ class AgendgestStore {
     const { e164 } = normalizarTelefone(ag.cliente_telefone || emp.whatsapp);
     if (!e164) return { ok: false, status: 'Telefone inválido' };
 
-    let vpsUrl = (cfg.servidor_url || 'http://localhost:3001').trim().replace(/\/$/, '');
-    if (vpsUrl === 'http://localhost:3000' || vpsUrl === 'http://127.0.0.1:3000') {
-      vpsUrl = 'http://localhost:3001';
-    }
+    const vpsUrl = (cfg.servidor_url || 'http://5.222.41.38:3010').trim().replace(/\/$/, '');
 
     try {
-      console.log(`[WhatsApp WAHA] Disparando notificação para ${e164} via ${vpsUrl}...`);
       const resp = await fetch(`${vpsUrl}/api/sendText`, {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          ...(cfg.api_key ? { 'X-Api-Key': cfg.api_key } : {})
-        },
-        body: JSON.stringify({ 
-          chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`, 
+        headers: this.buildWahaHeaders(cfg),
+        body: JSON.stringify({
+          chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`,
           text: msg,
-          session: cfg.session_name || 'default'
+          session: cfg.session_name || 'default',
         }),
         signal: AbortSignal.timeout(8000),
       });
 
       if (resp.ok) {
-        console.log('[WhatsApp] Notificação enviada com sucesso!');
         return { ok: true, status: 'Notificação enviada com sucesso!' };
       }
       const data = await resp.json().catch(() => ({}));
-      console.warn('[WhatsApp] Motor retornou erro:', data);
-      return { ok: false, status: data.error || `Motor retornou status ${resp.status}` };
+      return { ok: false, status: data.message || data.error || `Motor retornou status ${resp.status}` };
     } catch (err: any) {
-      console.error('[WhatsApp] Exceção ao conectar com motor:', err);
       return { ok: false, status: err.message || 'Falha de conexão com o motor' };
     }
   }
 
   public abrirComanda(clienteNome: string, idAgendamento?: number, idCliente?: number): Comanda {
     const empId = this.state.empresaAtivaId || 1;
-    const itens: ComandaItem[] = [];
-    let profId = 1;
-    let profNome = 'Profissional';
+    const nova = this.criarComanda(
+      idCliente || 0,
+      clienteNome,
+      idAgendamento,
+      empId
+    );
 
     if (idAgendamento) {
       const ag = this.state.agendamentos.find((a) => a.id === idAgendamento);
       if (ag) {
-        profId = ag.id_profissional;
-        profNome = ag.profissional_nome;
-        itens.push({
-          id: Date.now(),
+        const servicoNome =
+          ag.servicos_nomes && ag.servicos_nomes.length > 0
+            ? ag.servicos_nomes.join(' + ')
+            : 'Atendimento';
+        this.adicionarItemComanda(nova.id, {
           tipo: 'servico',
-          item_id: ag.id_servico,
-          nome: ag.servico_nome,
+          item_id: ag.servicos_ids?.[0] || 0,
+          nome: servicoNome,
           quantidade: 1,
-          preco_unitario: ag.valor,
-          subtotal: ag.valor,
+          preco_unitario: ag.valor_total || 0,
           id_profissional: ag.id_profissional,
           profissional_nome: ag.profissional_nome,
         });
@@ -2455,47 +2679,15 @@ class AgendgestStore {
       }
     }
 
-    const nova: Comanda = {
-      id: Date.now(),
-      id_empresa: empId,
-      id_cliente: idCliente || 1,
-      cliente_nome: clienteNome,
-      id_profissional_responsavel: profId,
-      profissional_responsavel_nome: profNome,
-      data_abertura: hojeISO(),
-      horario_abertura: new Date().toTimeString().slice(0, 5),
-      status: 'aberta',
-      itens,
-      total: itens.reduce((acc, i) => acc + i.subtotal, 0),
-      desconto: 0,
-      valor_final: itens.reduce((acc, i) => acc + i.subtotal, 0),
-    };
-
-    this.state.comandas.unshift(nova);
-    this.salvar();
     return nova;
   }
 
   public addItemComanda(idComanda: number, item: Omit<ComandaItem, 'id' | 'subtotal'>) {
-    const comanda = this.state.comandas.find((c) => c.id === idComanda);
-    if (!comanda || comanda.status !== 'aberta') return;
-
-    const subtotal = Number((item.preco_unitario * item.quantidade).toFixed(2));
-    const novoItem: ComandaItem = { ...item, id: Date.now(), subtotal };
-    comanda.itens.push(novoItem);
-    comanda.total = comanda.itens.reduce((acc, i) => acc + i.subtotal, 0);
-    comanda.valor_final = Math.max(0, comanda.total - (comanda.desconto || 0));
-    this.salvar();
+    this.adicionarItemComanda(idComanda, item);
   }
 
-  public removeItemComanda(idComanda: number, itemId: number) {
-    const comanda = this.state.comandas.find((c) => c.id === idComanda);
-    if (!comanda || comanda.status !== 'aberta') return;
-
-    comanda.itens = comanda.itens.filter((i) => i.id !== itemId);
-    comanda.total = comanda.itens.reduce((acc, i) => acc + i.subtotal, 0);
-    comanda.valor_final = Math.max(0, comanda.total - (comanda.desconto || 0));
-    this.salvar();
+  public removeItemComanda(idComanda: number, itemId: string) {
+    this.removerItemComanda(idComanda, itemId);
   }
 
   public realizarPedidoVitrine(

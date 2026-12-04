@@ -83,7 +83,7 @@ function ComandasPage() {
   const [qtd, setQtd] = useState<number>(1);
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setEmpresa(agendgestStore.getEmpresa());
       const lista = agendgestStore.getComandas();
       setComandas(lista);
@@ -95,6 +95,7 @@ function ComandasPage() {
         setComandaAtivaId(lista[0]?.id || null);
       }
     });
+    return () => { unsub(); };
   }, [comandaAtivaId]);
 
   const comandaAtiva = comandas.find((c) => c.id === comandaAtivaId);
@@ -133,15 +134,13 @@ function ComandasPage() {
       if (!serv) return;
       const prof = profissionais.find((p) => p.id === Number(profissionalId)) || profissionais[0];
       agendgestStore.addItemComanda(comandaAtiva.id, {
-        id: 'item_' + Date.now(),
         tipo: 'servico',
         item_id: serv.id,
         nome: serv.nome,
         quantidade: 1,
         preco_unitario: serv.preco,
-        subtotal: serv.preco,
-        profissional_id: prof.id,
-        profissional_nome: prof.nome,
+        id_profissional: prof?.id,
+        profissional_nome: prof?.nome,
       });
       toast.success(`${serv.nome} adicionado à comanda!`);
     } else {
@@ -152,13 +151,11 @@ function ComandasPage() {
         return;
       }
       agendgestStore.addItemComanda(comandaAtiva.id, {
-        id: 'item_' + Date.now(),
         tipo: 'produto',
         item_id: prod.id,
         nome: prod.nome,
         quantidade: qtd,
         preco_unitario: prod.preco_venda,
-        subtotal: prod.preco_venda * qtd,
       });
       toast.success(`${qtd}x ${prod.nome} adicionado!`);
     }
@@ -411,7 +408,7 @@ function ComandasPage() {
                     </h3>
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Aberta em: {comandaAtiva.dt_abertura} {comandaAtiva.hr_abertura || ''}
+                    Aberta em: {comandaAtiva.dt_abertura}
                   </p>
                 </div>
 

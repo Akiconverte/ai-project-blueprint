@@ -77,11 +77,12 @@ function FinanceiroPage() {
   const [filtroStatusComissao, setFiltroStatusComissao] = useState<'todos' | 'pendente' | 'paga'>('todos');
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setTransacoes(agendgestStore.getTransacoes());
       setComissoes(agendgestStore.getComissoes());
       setProfissionais(agendgestStore.getProfissionais());
     });
+    return () => { unsub(); };
   }, []);
 
   // Cálculos do Fluxo
@@ -130,7 +131,9 @@ function FinanceiroPage() {
       categoria: categoria as any,
       descricao,
       valor: Number(valor),
-      data: hojeISO(),
+      data_vencimento: hojeISO(),
+      data_pagamento: hojeISO(),
+      status: 'pago',
       forma_pagamento: formaPagto as any,
     });
 
@@ -378,7 +381,7 @@ function FinanceiroPage() {
                             </span>
                           </td>
 
-                          <td className="p-4 font-mono text-slate-500 text-[11px]">{t.data}</td>
+                          <td className="p-4 font-mono text-slate-500 text-[11px]">{t.data_pagamento || t.data_vencimento || t.data}</td>
 
                           <td className="p-4 text-right">
                             <span
@@ -489,7 +492,7 @@ function FinanceiroPage() {
                         <div>
                           <p className="font-bold text-xs text-[#242934]">{prof.nome}</p>
                           <p className="text-[10px] text-slate-400">
-                            {prof.cargo} • Comissão Base {prof.comissao_padrao}%
+                            {prof.cargo} • Comissão Base {prof.comissao_percentual}%
                           </p>
                         </div>
                       </div>

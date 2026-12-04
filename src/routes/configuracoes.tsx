@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/useAuth';
+import { agendgestStore, normalizarTelefone } from '@/lib/agendgest-store';
 import { MASTER_ADMIN_EMAIL, isAdmin } from '@/lib/auth-helpers';
 import type { Empresa, LinktreeConfig, WhatsAppConfig } from '@/types/agendgest';
 
@@ -78,23 +79,40 @@ function ConfiguracoesPage() {
   const [exibirPixBio, setExibirPixBio] = useState(linktree.exibir_chave_pix ?? true);
   const [exibirHorariosBio, setExibirHorariosBio] = useState(linktree.exibir_horarios ?? true);
 
-  // Form WhatsApp
-  const [vpsUrl, setVpsUrl] = useState(() => {
-    const raw = waConfig.servidor_url || 'http://localhost:3001';
-    return raw === 'http://localhost:3000' || raw === 'http://127.0.0.1:3000' ? 'http://localhost:3001' : raw;
-  });
+  // Form WhatsApp (Instância WAHA por Estabelecimento)
+  const [vpsUrl, setVpsUrl] = useState(waConfig.servidor_url || 'http://5.222.41.38:3010');
+  const [apiKey, setApiKey] = useState(waConfig.api_key || 'akiconverte123');
+  const [sessionName, setSessionName] = useState(
+    waConfig.session_name || (empresa.id === 1 ? 'default' : `empresa_${empresa.id}`)
+  );
+  const [waHabilitado, setWaHabilitado] = useState(waConfig.habilitado ?? true);
   const [templateConfirmacao, setTemplateConfirmacao] = useState(waConfig.template_confirmacao);
   const [templateLembrete, setTemplateLembrete] = useState(waConfig.template_lembrete);
-  const [telefoneTeste, setTelefoneTeste] = useState('78452190');
+  const [telefoneTeste, setTelefoneTeste] = useState('5521974938350');
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [waStatusLabel, setWaStatusLabel] = useState<string>(
+    waConfig.status_conexao === 'conectado' ? 'Conectado' : 'Desconectado'
+  );
 
   const [copiado, setCopiado] = useState<string | null>(null);
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
-      setEmpresa(agendgestStore.getEmpresa());
-      setWaConfig(agendgestStore.getWhatsAppConfig());
-      setLinktree(agendgestStore.getLinktreeConfig());
+    const unsub = agendgestStore.subscribe(() => {
+      const emp = agendgestStore.getEmpresa();
+      const wa = agendgestStore.getWhatsAppConfig(emp.id);
+      setEmpresa(emp);
+      setWaConfig(wa);
+      setLinktree(agendgestStore.getLinktreeConfig(emp.id));
+      setVpsUrl(wa.servidor_url || 'http://5.222.41.38:3010');
+      setApiKey(wa.api_key ?? 'akiconverte123');
+      setSessionName(wa.session_name || (emp.id === 1 ? 'default' : `empresa_${emp.id}`));
+      setWaHabilitado(wa.habilitado ?? true);
+      setTemplateConfirmacao(wa.template_confirmacao);
+      setTemplateLembrete(wa.template_lembrete);
     });
+    return () => {
+      unsub();
+    };
   }, []);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://agendgest.app';
@@ -145,59 +163,59 @@ function ConfiguracoesPage() {
 
   const handleSalvarWhatsApp = () => {
     agendgestStore.updateWhatsAppConfig({
-      servidor_url: vpsUrl,
+      habilitado: waHabilitado,
+      servidor_url: vpsUrl.trim(),
+      api_key: apiKey.trim(),
+      session_name: sessionName.trim() || 'default',
       template_confirmacao: templateConfirmacao,
       template_lembrete: templateLembrete,
     });
-    toast.success('Configurações do WhatsApp atualizadas!');
+    toast.success(`Instância WhatsApp de "${empresa.nome}" salva!`);
   };
 
   const handleEnviarTeste = async () => {
-    const { e164 } = normalizarTelefone(telefoneTeste);
-    if (!e164) {
-      toast.error('Informe um número de WhatsApp válido.');
-      return;
-    }
-    const msg = `⚡ *Agendgest 2.0 • Notificação Automática*\nOlá! A integração do seu WhatsApp com o ${empresa.nome} está funcionando com sucesso!\nAgendamentos, lembretes e comandas serão entregues instantaneamente.`;
-
-    const cleanVps = (vpsUrl || 'http://localhost:3001').trim().replace(/\/$/, '');
-
-    // Tentar disparar via API do WhatsApp WebJS
-    try {
-      toast.loading('Enviando via WhatsApp WebJS...', { id: 'wa-teste' });
-      const resp = await fetch(`${cleanVps}/send-message`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ number: e164, message: msg }),
-      });
-
-      if (resp.ok) {
-        toast.success('✅ Notificação enviada com sucesso pelo WhatsApp WebJS!', { id: 'wa-teste' });
-        return;
-      }
-      const errData = await resp.json().catch(() => ({}));
-      throw new Error(errData.error || `Status HTTP ${resp.status}`);
-    } catch (err: any) {
-      console.warn('Falha no motor WhatsApp WebJS:', err.message);
-      toast.info('Motor local/VPS inacessível. Abrindo via WhatsApp Web de contingência...', { id: 'wa-teste' });
-      window.open(`https://wa.me/${e164}?text=${encodeURIComponent(msg)}`, '_blank');
+    handleSalvarWhatsApp();
+    toast.loading('Enviando mensagem via WAHA...', { id: 'wa-teste' });
+    const res = await agendgestStore.enviarMensagemTesteWhatsApp(telefoneTeste, empresa.id);
+    if (res.ok) {
+      toast.success(res.status, { id: 'wa-teste' });
+    } else {
+      toast.error(res.status, { id: 'wa-teste' });
     }
   };
 
   const handleVerificarStatusWhatsApp = async () => {
-    const cleanVps = (vpsUrl || 'http://localhost:3001').trim().replace(/\/$/, '');
-    try {
-      toast.loading('Consultando status do motor WhatsApp...', { id: 'wa-status' });
-      const resp = await fetch(`${cleanVps}/status`, { signal: AbortSignal.timeout(4000) });
-      const data = await resp.json();
-      if (data.connected) {
-        toast.success(`✅ Conectado como: ${data.user?.name || data.user?.phone || 'WhatsApp Pronto'}!`, { id: 'wa-status' });
-      } else {
-        toast.warning('⚠️ WhatsApp desconectado. Clique em "Escanear QR Code" para conectar.', { id: 'wa-status' });
-      }
-    } catch (e: any) {
-      toast.error(`❌ Não foi possível conectar ao motor em ${cleanVps}. Certifique-se de iniciar o serviço na porta 3000.`, { id: 'wa-status' });
+    handleSalvarWhatsApp();
+    toast.loading('Consultando sessão na WAHA...', { id: 'wa-status' });
+    const res = await agendgestStore.verificarStatusWhatsApp(empresa.id);
+    setWaStatusLabel(res.status);
+    if (res.conectado) {
+      setQrDataUrl(null);
+      toast.success(`✅ ${res.status}`, { id: 'wa-status' });
+    } else {
+      toast.warning(`⚠️ ${res.status}`, { id: 'wa-status' });
     }
+  };
+
+  const handleGerarQrCode = async () => {
+    handleSalvarWhatsApp();
+    toast.loading('Gerando QR Code na WAHA...', { id: 'wa-qr' });
+    const res = await agendgestStore.obterQrCodeWhatsApp(empresa.id);
+    if (res.ok && res.qrDataUrl) {
+      setQrDataUrl(res.qrDataUrl);
+      setWaStatusLabel('Aguardando leitura do QR Code');
+      toast.success(res.status, { id: 'wa-qr' });
+    } else {
+      toast.error(res.status, { id: 'wa-qr' });
+    }
+  };
+
+  const handleDesconectarWhatsApp = async () => {
+    const res = await agendgestStore.desconectarWhatsApp(empresa.id);
+    setQrDataUrl(null);
+    setWaStatusLabel('Desconectado');
+    if (res.ok) toast.success(res.status);
+    else toast.error(res.status);
   };
 
   return (
@@ -285,18 +303,16 @@ function ConfiguracoesPage() {
           >
             <ShoppingBag className="w-4 h-4" /> Vitrine & Loja de Produtos
           </button>
-          {isMasterAdmin && (
-            <button
-              onClick={() => setAbaAtiva('whatsapp')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                abaAtiva === 'whatsapp'
-                  ? 'bg-[#7366ff] text-white shadow-agendgest'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <MessageSquare className="w-4 h-4" /> Motor WhatsApp (Mestre WAHA)
-            </button>
-          )}
+          <button
+            onClick={() => setAbaAtiva('whatsapp')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+              abaAtiva === 'whatsapp'
+                ? 'bg-[#7366ff] text-white shadow-agendgest'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4" /> WhatsApp (Instância Própria)
+          </button>
         </div>
 
         {/* CONTEÚDO DA ABA 1: DADOS DO SALÃO */}
@@ -669,61 +685,120 @@ function ConfiguracoesPage() {
           </div>
         )}
 
-        {/* CONTEÚDO DA ABA 4: WHATSAPP */}
+        {/* CONTEÚDO DA ABA 4: WHATSAPP POR ESTABELECIMENTO (WAHA) */}
         {abaAtiva === 'whatsapp' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card className="border-[#e6edef] bg-white shadow-xs">
               <CardHeader className="border-b border-[#e6edef] pb-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-sm font-bold text-[#242934] flex items-center gap-2">
-                    <MessageSquare className="size-4 text-[#54ba4a]" /> Motor WhatsApp (VPS / WebJS)
+                    <MessageSquare className="size-4 text-[#54ba4a]" /> Instância WAHA • {empresa.nome}
                   </CardTitle>
-                  <Badge className="bg-[#54ba4a]/15 text-[#54ba4a] text-[10px]">
-                    Pronto para Conexão
+                  <Badge
+                    className={`text-[10px] ${
+                      waConfig.status_conexao === 'conectado'
+                        ? 'bg-[#54ba4a]/15 text-[#54ba4a]'
+                        : waConfig.status_conexao === 'qrcode'
+                          ? 'bg-[#ffaa05]/15 text-[#ffaa05]'
+                          : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {waStatusLabel}
                   </Badge>
                 </div>
                 <CardDescription className="text-xs text-slate-400">
-                  Disparos automáticos de confirmações e lembretes 24/7.
+                  Cada estabelecimento tem sua própria sessão/instância WAHA e dispara mensagens pelo seu próprio número.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 pt-4">
+                <label className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-[#e6edef] cursor-pointer">
+                  <span className="text-xs font-semibold text-[#242934]">Disparos automáticos habilitados</span>
+                  <input
+                    type="checkbox"
+                    checked={waHabilitado}
+                    onChange={(e) => setWaHabilitado(e.target.checked)}
+                    className="accent-[#7366ff] w-4 h-4"
+                  />
+                </label>
+
                 <div className="space-y-1">
-                  <Label className="text-xs text-slate-600">Endpoint do Motor WhatsApp WebJS</Label>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Input
-                      value={vpsUrl}
-                      onChange={(e) => setVpsUrl(e.target.value)}
-                      placeholder="http://localhost:3001 ou http://ip-da-vps:3001"
-                      className="text-xs font-mono h-9 flex-1"
-                    />
-                    <div className="flex gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleVerificarStatusWhatsApp}
-                        className="h-9 text-xs border-[#e6edef] font-bold text-slate-700 hover:text-[#7366ff]"
-                      >
-                        Testar Conexão
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const cleanVps = (vpsUrl || 'http://localhost:3001').trim().replace(/\/$/, '');
-                          window.open(`${cleanVps}/qr`, '_blank');
-                        }}
-                        className="h-9 text-xs bg-slate-50 border-[#e6edef] font-bold text-[#7366ff] hover:bg-[#7366ff]/10"
-                      >
-                        Escanear QR Code ↗
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="text-[10px] text-slate-400">
-                    O motor roda com whatsapp-web.js no Node.js (local ou na VPS com PM2). Suporta números da Bolívia (+591), Brasil (+55) e internacionais.
-                  </p>
+                  <Label className="text-xs text-slate-600">URL do Servidor WAHA</Label>
+                  <Input
+                    value={vpsUrl}
+                    onChange={(e) => setVpsUrl(e.target.value)}
+                    placeholder="http://5.222.41.38:3010"
+                    className="text-xs font-mono h-9"
+                  />
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">Nome da Sessão (Instância)</Label>
+                    <Input
+                      value={sessionName}
+                      onChange={(e) => setSessionName(e.target.value)}
+                      placeholder={`empresa_${empresa.id}`}
+                      className="text-xs font-mono h-9"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">X-Api-Key (WAHA)</Label>
+                    <Input
+                      type="password"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      placeholder="akiconverte123"
+                      className="text-xs font-mono h-9"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleVerificarStatusWhatsApp}
+                    className="h-9 text-xs border-[#e6edef] font-bold text-slate-700 hover:text-[#7366ff]"
+                  >
+                    Verificar Status
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGerarQrCode}
+                    className="h-9 text-xs bg-slate-50 border-[#e6edef] font-bold text-[#7366ff] hover:bg-[#7366ff]/10"
+                  >
+                    <QrCode className="w-3.5 h-3.5 mr-1" /> Gerar QR Code
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDesconectarWhatsApp}
+                    className="h-9 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                  >
+                    Desconectar
+                  </Button>
+                </div>
+
+                {qrDataUrl && (
+                  <div className="p-4 rounded-xl border border-[#7366ff]/30 bg-[#7366ff]/5 flex flex-col items-center gap-2">
+                    <p className="text-xs font-bold text-[#242934]">
+                      Escaneie com o WhatsApp de {empresa.nome}
+                    </p>
+                    <img
+                      src={qrDataUrl}
+                      alt="QR Code WAHA"
+                      className="w-52 h-52 rounded-lg border bg-white p-2 object-contain"
+                    />
+                  </div>
+                )}
+
+                <p className="text-[10px] text-slate-400">
+                  Dica: no WAHA Core (gratuito), cada servidor suporta 1 sessão (<code className="font-mono">default</code>). Para múltiplas sessões no mesmo servidor use WAHA Plus ou um container WAHA por estabelecimento no Dokploy.
+                </p>
 
                 <div className="space-y-1">
                   <Label className="text-xs text-slate-600">Template de Confirmação Imediata</Label>
@@ -748,7 +823,7 @@ function ConfiguracoesPage() {
                   size="sm"
                   className="w-full bg-[#7366ff] hover:bg-[#6254f5] text-white font-bold text-xs h-9 shadow-agendgest"
                 >
-                  <Save className="w-3.5 h-3.5 mr-1" /> Salvar Configurações do WhatsApp
+                  <Save className="w-3.5 h-3.5 mr-1" /> Salvar Instância do Estabelecimento
                 </Button>
               </CardContent>
             </Card>
@@ -759,16 +834,16 @@ function ConfiguracoesPage() {
                   <Smartphone className="size-4 text-[#7366ff]" /> Testar Envio de Mensagem
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-400">
-                  Faça um teste de disparo para o seu WhatsApp pessoal.
+                  Dispara uma mensagem real pela instância WAHA configurada para {empresa.nome}.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 pt-4">
                 <div className="space-y-1">
-                  <Label className="text-xs text-slate-600">Número de WhatsApp para Teste</Label>
+                  <Label className="text-xs text-slate-600">Número de WhatsApp para Teste (com DDI/DDD)</Label>
                   <Input
                     value={telefoneTeste}
                     onChange={(e) => setTelefoneTeste(e.target.value)}
-                    placeholder="(21) 99999-9999"
+                    placeholder="5521999999999"
                     className="text-xs h-9"
                   />
                 </div>

@@ -113,18 +113,17 @@ function AgendarPage() {
       id_cliente: 0,
       cliente_nome: nome,
       cliente_telefone: telefone,
-      cliente_email: email,
       id_profissional: prof.id,
       profissional_nome: prof.nome,
-      id_servico: servicosSelecionados[0].id,
-      servico_nome: nomesServicos,
+      servicos_ids: servicosSelecionados.map((s) => s.id),
+      servicos_nomes: servicosSelecionados.map((s) => s.nome),
       data: dataSelecionada,
       horario_inicio: horarioSelecionado,
       horario_fim: agendgestStore.calcularHorarioFim(horarioSelecionado, duracaoTotal || 30),
-      valor: valorTotal,
+      valor_total: valorTotal,
       status: 'pendente',
       canal: 'online',
-      notas: `Serviços: ${nomesServicos} (${duracaoTotal} min)`,
+      observacao: `Serviços: ${nomesServicos} (${duracaoTotal} min)${email ? ` | Email: ${email}` : ''}`,
     });
 
     if (!novoAg) {
@@ -272,7 +271,7 @@ function AgendarPage() {
                 {categorias.map((cat) => (
                   <button
                     key={cat}
-                    onClick={() => setCategoriaFiltro(cat === categoriaFiltro ? null : cat)}
+                    onClick={() => setCategoriaFiltro(cat === categoriaFiltro ? null : (cat || null))}
                     className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition ${
                       categoriaFiltro === cat
                         ? 'bg-[#7366ff] text-white shadow-[0_2px_8px_rgba(115,102,255,0.35)]'

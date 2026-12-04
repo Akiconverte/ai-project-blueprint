@@ -66,11 +66,12 @@ function EquipePage() {
   const moeda = empresa.moeda || 'Bs.';
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setEmpresa(agendgestStore.getEmpresa());
       setProfissionais(agendgestStore.getProfissionais());
       setComissoes(agendgestStore.getComissoes());
     });
+    return () => { unsub(); };
   }, []);
 
   const handlePagarComissao = (id: number) => {
@@ -121,7 +122,7 @@ function EquipePage() {
     setCargo(p.cargo);
     setTelefone(p.telefone);
     setEmail(p.email || '');
-    setComissao(p.comissao_padrao);
+    setComissao(p.comissao_percentual ?? 50);
     setHoraInicio(p.horario_inicio);
     setHoraFim(p.horario_fim);
     setFotoUrl(p.foto_url);
@@ -140,8 +141,8 @@ function EquipePage() {
         nome,
         cargo,
         telefone,
-        email: email || undefined,
-        comissao_padrao: Number(comissao),
+        email: email || '',
+        comissao_percentual: Number(comissao),
         horario_inicio: horaInicio,
         horario_fim: horaFim,
         foto_url: fotoUrl,
@@ -152,10 +153,11 @@ function EquipePage() {
         nome,
         cargo,
         telefone,
-        email: email || undefined,
-        comissao_padrao: Number(comissao),
+        email: email || '',
+        comissao_percentual: Number(comissao),
+        cor_agenda: '#7366ff',
         ativo: true,
-        dias_trabalho: [1, 2, 3, 4, 5, 6],
+        dias_atendimento: [1, 2, 3, 4, 5, 6],
         horario_inicio: horaInicio,
         horario_fim: horaFim,
         foto_url: fotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
@@ -239,7 +241,7 @@ function EquipePage() {
                         <span className="text-slate-500 flex items-center gap-1.5 font-medium">
                           <Percent className="size-3 text-[#7366ff]" /> Comissão Padrão
                         </span>
-                        <span className="font-bold text-[#242934]">{p.comissao_padrao}%</span>
+                        <span className="font-bold text-[#242934]">{p.comissao_percentual}%</span>
                       </div>
 
                       <div className="flex items-center justify-between">
@@ -381,19 +383,19 @@ function EquipePage() {
                       comissoesFiltradas.map((c) => (
                         <tr key={c.id} className="hover:bg-slate-50/50 transition">
                           <td className="p-3.5 text-slate-600 font-mono">
-                            {c.data_lancamento}
+                            {c.data_criacao}
                           </td>
                           <td className="p-3.5 font-bold text-[#242934]">
                             {c.profissional_nome}
                           </td>
                           <td className="p-3.5 text-slate-600">
-                            {c.descricao_item}
+                            {c.descricao}
                           </td>
                           <td className="p-3.5 font-mono text-right font-medium text-slate-700">
                             {moeda} {c.valor_base.toFixed(2)}
                           </td>
                           <td className="p-3.5 text-center font-bold text-[#7366ff]">
-                            {c.percentual}%
+                            {c.percentual_comissao}%
                           </td>
                           <td className="p-3.5 font-mono font-extrabold text-right text-emerald-600">
                             {moeda} {c.valor_comissao.toFixed(2)}

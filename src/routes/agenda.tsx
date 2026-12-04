@@ -57,11 +57,12 @@ function AgendaPage() {
   const [formHora, setFormHora] = useState('10:00');
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setProfissionais(agendgestStore.getProfissionais());
       setServicos(agendgestStore.getServicos());
       setAgendamentos(agendgestStore.getAgendamentos());
     });
+    return () => { unsub(); };
   }, []);
 
   const gradeHorarios = [
@@ -80,6 +81,8 @@ function AgendaPage() {
 
   const getStatusBadge = (status: StatusAgendamento) => {
     switch (status) {
+      case 'pendente':
+        return <Badge className="bg-[#ffaa05]/10 text-[#ffaa05] border-[#ffaa05]/25 text-[10px]">Pendente</Badge>;
       case 'agendado':
         return <Badge className="bg-[#7366ff]/10 text-[#7366ff] border-[#7366ff]/25 text-[10px]">Agendado</Badge>;
       case 'confirmado':
@@ -151,7 +154,7 @@ function AgendaPage() {
   };
 
   const handleAbrirComanda = (ag: Agendamento) => {
-    const comanda = agendgestStore.abrirComanda(ag.cliente_nome, ag.id, ag.id_cliente);
+    const comanda = agendgestStore.abrirComanda(ag.cliente_nome, ag.id, Number(ag.id_cliente) || undefined);
     toast.success(`Comanda aberta com sucesso!`);
     setAgendamentoAtivo(null);
     void navigate({ to: '/comandas' });

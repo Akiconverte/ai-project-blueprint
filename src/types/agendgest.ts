@@ -1,4 +1,4 @@
-export type StatusAgendamento = 'agendado' | 'confirmado' | 'em_atendimento' | 'concluido' | 'cancelado';
+export type StatusAgendamento = 'pendente' | 'agendado' | 'confirmado' | 'em_atendimento' | 'concluido' | 'cancelado';
 export type CanalAgendamento = 'online' | 'balcao' | 'whatsapp';
 export type StatusComanda = 'aberta' | 'paga' | 'cancelada';
 export type TipoItemComanda = 'servico' | 'produto';
@@ -89,6 +89,7 @@ export interface Servico {
   duracao_minutos: number;
   comissao_percentual: number;
   imagem_url?: string;
+  foto_url?: string;
   ativo: boolean;
   profissionais_ids?: number[];
   categoria?: string;
@@ -157,6 +158,7 @@ export interface Produto {
   id: number;
   id_empresa: number;
   id_categoria: number;
+  categoria?: string;
   nome: string;
   categoria_nome?: string;
   preco_custo: number;
@@ -201,6 +203,8 @@ export interface TransacaoFinanceira {
   status: StatusFinanceiro;
   forma_pagamento?: string;
   comanda_id?: number;
+  comissao_id?: number;
+  data?: string;
 }
 
 export interface WhatsAppConfig {

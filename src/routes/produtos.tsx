@@ -50,14 +50,15 @@ function ProdutosPage() {
   const [estoqueMinimo, setEstoqueMinimo] = useState<number>(5);
   const [disponivelLoja, setDisponivelLoja] = useState<boolean>(true);
   const [comissaoVendaPercentual, setComissaoVendaPercentual] = useState<number>(10);
-  const [categoria, setCategoria] = useState<CategoriaProduto>('pomada');
+  const [categoria, setCategoria] = useState<string>('pomada');
   const [fotoUrl, setFotoUrl] = useState('');
   const [descricao, setDescricao] = useState('');
 
   useEffect(() => {
-    return agendgestStore.subscribe(() => {
+    const unsub = agendgestStore.subscribe(() => {
       setProdutos(agendgestStore.getProdutos());
     });
+    return () => { unsub(); };
   }, []);
 
   const produtosFiltrados = produtos.filter(
@@ -96,9 +97,9 @@ function ProdutosPage() {
     setPrecoVenda(p.preco_venda);
     setEstoqueAtual(p.estoque_atual);
     setEstoqueMinimo(p.estoque_minimo);
-    setDisponivelLoja(p.disponivel_loja);
+    setDisponivelLoja(Boolean(p.disponivel_loja));
     setComissaoVendaPercentual(p.comissao_venda_percentual ?? 10);
-    setCategoria(p.categoria);
+    setCategoria(p.categoria || 'pomada');
     setFotoUrl(p.foto_url || '');
     setDescricao(p.descricao || '');
     setModalAberto(true);
@@ -128,6 +129,7 @@ function ProdutosPage() {
       toast.success('Produto atualizado com sucesso!');
     } else {
       agendgestStore.addProduto({
+        id_categoria: 1,
         nome,
         codigo_barras: codigoBarras || undefined,
         preco_custo: Number(precoCusto),
@@ -340,7 +342,7 @@ function ProdutosPage() {
                 <Label className="text-slate-600">Categoria</Label>
                 <select
                   value={categoria}
-                  onChange={(e) => setCategoria(e.target.value as CategoriaProduto)}
+                  onChange={(e) => setCategoria(e.target.value)}
                   className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white font-semibold text-[#242934]"
                 >
                   <option value="pomada">Pomada / Cera</option>
