@@ -43,10 +43,11 @@ class ScheduledMessageService
             $mensagemCliente .= "☑️ Serviço: {$servico->no_servico}\n\n";
             $mensagemCliente .= "☑️ Data: {$dataServicoFormatada}, às {$horaServicoFormatada}\n\n";
             $mensagemCliente .= "📍 {$empresa->end_empresa}, {$empresa->cid_empresa}\n\n";
-            $mensagemCliente .= "➡️ Não responda esta mensagem. Caso tenha dúvida, contate diretamente o(a) profissional:\n ({$telefoneProfissionalFormatado})";
+            $mensagemCliente .= "➡️ Em caso de dúvidas, contate diretamente o(a) profissional:\n ({$telefoneProfissionalFormatado})";
 
-            $mensagemProfissional = "*Novo Agendamento! ✅*\n";
-            $mensagemProfissional .= "Você tem um novo agendamento de {$servico->no_servico} com {$cliente->no_cliente} para o dia $dataServicoFormatada, às {$horaServicoFormatada}.";
+            $mensagemProfissional = "*Novo Agendamento Realizado! ✅*\n";
+            $mensagemProfissional .= "Você tem um novo atendimento de *{$servico->no_servico}* com *{$cliente->no_cliente}* agendado para o dia {$dataServicoFormatada}, às {$horaServicoFormatada}.\n\n";
+            $mensagemProfissional .= "Telefone do Cliente: {$cliente->tel_cliente}";
 
             try {
                 // Enviar mensagem para o cliente via Evolution API
@@ -82,11 +83,11 @@ class ScheduledMessageService
             $dataServicoFormatada = \Carbon\Carbon::parse($agenda->dt_servico)->format('d/m');
 
             $mensagemProfissional = "*Agendamento Cancelado! ❌*\n";
-            $mensagemProfissional .= "O agendamento de {$servico->no_servico} com {$cliente->no_cliente} para o dia $dataServicoFormatada, às {$horaServicoFormatada} foi cancelado.";
+            $mensagemProfissional .= "O agendamento de *{$servico->no_servico}* com *{$cliente->no_cliente}* para o dia {$dataServicoFormatada}, às {$horaServicoFormatada} foi cancelado.";
 
             $mensagemCliente = "*Agendamento Cancelado! ❌*\n";
-            $mensagemCliente .= "Olá, {$cliente->no_cliente}. Informamos que o seu agendamento de {$servico->no_servico} para o dia $dataServicoFormatada, às {$horaServicoFormatada} foi cancelado.\n\n";
-            $mensagemCliente .= "Em caso de dúvidas, contate diretamente o(a) profissional: ({$telefoneProfissionalFormatado})";
+            $mensagemCliente .= "Olá, {$cliente->no_cliente}. Informamos que o seu agendamento de *{$servico->no_servico}* para o dia {$dataServicoFormatada}, às {$horaServicoFormatada} foi cancelado.\n\n";
+            $mensagemCliente .= "Em caso de dúvidas, entre em contato com o estabelecimento ou profissional.";
 
             try {
                 if ($telefoneProfissionalFormatado) {
