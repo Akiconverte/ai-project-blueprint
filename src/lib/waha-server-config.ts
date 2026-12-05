@@ -9,11 +9,19 @@
 /** Chave da API do WAHA (X-Api-Key). */
 const WAHA_API_KEY_FALLBACK = 'akiconverte123';
 
-/** URL base do motor WAHA na VPS. */
-const WAHA_BASE_URL_FALLBACK = 'http://5.222.41.38:3010';
+/**
+ * URL base do motor WAHA na VPS.
+ *
+ * Usa o hostname (e nao o IP literal) de proposito: o runtime do Lovable e
+ * Cloudflare Workers, que bloqueia fetch de saida para IP literal com
+ * "error code: 1003". O hostname abaixo resolve para o mesmo servidor.
+ */
+const WAHA_BASE_URL_FALLBACK =
+  'http://static.38.41.222.5.clients.your-server.de:3010';
 
-/** Hosts que o proxy aceita alcançar (proteção contra SSRF). */
-const WAHA_ALLOWED_HOSTS_FALLBACK = '5.222.41.38,localhost,127.0.0.1';
+/** Hosts que o proxy aceita alcançar (protecao contra SSRF). */
+const WAHA_ALLOWED_HOSTS_FALLBACK =
+  'static.38.41.222.5.clients.your-server.de,5.222.41.38,localhost,127.0.0.1';
 
 export function wahaApiKey(): string {
   return (process.env.WAHA_API_KEY || WAHA_API_KEY_FALLBACK).trim();

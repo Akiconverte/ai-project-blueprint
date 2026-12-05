@@ -156,6 +156,46 @@ export async function enviarTextoWaha(
 }
 
 /**
+ * Envia uma mensagem já sabendo o nome da sessão — sem passar pela resolução
+ * por descoberta. Usado quando o chamador já resolveu a sessão (ou quer
+ * respeitar a sessão configurada).
+ */
+export async function enviarMensagemWaha(
+  cfg: WhatsAppConfig,
+  payload: { chatId: string; text: string; session?: string }
+): Promise<WahaEnvioResult> {
+  const alvo = payload.chatId.includes('@c.us')
+    ? payload.chatId
+    : `${payload.chatId}@c.us`;
+
+  try {
+    const resp = await fetch(buildProxyUrl(cfg, '/sendText'), {
+      method: 'POST',
+      headers: buildHeaders(cfg),
+      body: JSON.stringify({
+        chatId: alvo,
+        text: payload.text,
+        session: payload.session || 'default',
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+
+    if (resp.ok) return { ok: true, status: 'Mensagem enviada com sucesso!' };
+
+    const data = await resp.json().catch(() => ({}));
+    return {
+      ok: false,
+      status: data?.message || data?.error || `WAHA retornou status ${resp.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: err instanceof Error ? err.message : 'Falha de conexão com o motor WAHA',
+    };
+  }
+}
+
+/**
  * Cria (ou reutiliza) a sessão do estabelecimento e devolve o QR Code em PNG.
  */
 export async function obterQrCodeWaha(

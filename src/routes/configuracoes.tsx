@@ -80,7 +80,7 @@ function ConfiguracoesPage() {
   const [exibirHorariosBio, setExibirHorariosBio] = useState(linktree.exibir_horarios ?? true);
 
   // Form WhatsApp (Instância WAHA por Estabelecimento)
-  const [vpsUrl, setVpsUrl] = useState(waConfig.servidor_url || 'http://5.222.41.38:3010');
+  const [vpsUrl, setVpsUrl] = useState(waConfig.servidor_url || 'http://static.38.41.222.5.clients.your-server.de:3010');
   const [apiKey, setApiKey] = useState(waConfig.api_key || '');
   const [sessionName, setSessionName] = useState(
     waConfig.session_name || (empresa.id === 1 ? 'default' : `empresa_${empresa.id}`)
@@ -103,7 +103,7 @@ function ConfiguracoesPage() {
       setEmpresa(emp);
       setWaConfig(wa);
       setLinktree(agendgestStore.getLinktreeConfig(emp.id));
-      setVpsUrl(wa.servidor_url || 'http://5.222.41.38:3010');
+      setVpsUrl(wa.servidor_url || 'http://static.38.41.222.5.clients.your-server.de:3010');
       setApiKey(wa.api_key ?? '');
       setSessionName(wa.session_name || (emp.id === 1 ? 'default' : `empresa_${emp.id}`));
       setWaHabilitado(wa.habilitado ?? true);

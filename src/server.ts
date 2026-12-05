@@ -14,7 +14,9 @@ type ServerEntry = {
 // servidor, na MESMA origem da página, e repassa a chamada ao WAHA —
 // resolvendo o bloqueio sem exigir SSL no VPS.
 
-const WAHA_DEFAULT_BASE = 'http://5.222.41.38:3010';
+// O runtime do Lovable (Cloudflare Workers) bloqueia fetch de saida para IP
+// literal ("error code: 1003"), por isso o default usa o hostname da VPS.
+const WAHA_DEFAULT_BASE = 'http://static.38.41.222.5.clients.your-server.de:3010';
 
 // Only these hosts may be reached through the proxy (SSRF guard).
 const WAHA_ALLOWED_HOSTS = wahaAllowedHosts();

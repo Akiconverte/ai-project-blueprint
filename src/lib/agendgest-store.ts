@@ -22,6 +22,7 @@ import type {
 } from '../types/agendgest';
 import {
   desconectarWaha,
+  enviarMensagemWaha,
   enviarTextoWaha,
   extrairNumeroDaSessao,
   obterQrCodeWaha,
@@ -1361,7 +1362,7 @@ export const DADOS_INICIAIS_WHATSAPP: Record<number, WhatsAppConfig> = {
     habilitado: true,
     instancia_nome: 'imperio-barbershop',
     status_conexao: 'conectado',
-    servidor_url: 'http://5.222.41.38:3010',
+    servidor_url: 'http://static.38.41.222.5.clients.your-server.de:3010',
     api_key: '',
     session_name: 'default',
     template_confirmacao:
@@ -1376,7 +1377,7 @@ export const DADOS_INICIAIS_WHATSAPP: Record<number, WhatsAppConfig> = {
     habilitado: true,
     instancia_nome: 'luminary-salon',
     status_conexao: 'desconectado',
-    servidor_url: 'http://5.222.41.38:3010',
+    servidor_url: 'http://static.38.41.222.5.clients.your-server.de:3010',
     api_key: '',
     session_name: 'empresa_2',
     template_confirmacao:
@@ -1641,7 +1642,7 @@ class AgendgestStore {
         habilitado: true,
         instancia_nome: `empresa-${targetId}`,
         status_conexao: 'desconectado',
-        servidor_url: 'http://5.222.41.38:3010',
+        servidor_url: 'http://static.38.41.222.5.clients.your-server.de:3010',
         // A chave da API do WAHA é injetada pelo servidor no proxy /api/waha.
         // O cliente nunca a conhece — por isso fica vazia aqui.
         api_key: '',
@@ -2511,33 +2512,18 @@ class AgendgestStore {
     const { e164 } = normalizarTelefone(cli.telefone);
     if (!e164) return { ok: false, status: 'Telefone inválido' };
 
-    let vpsUrl = (cfg.servidor_url || 'http://localhost:3001').trim().replace(/\/$/, '');
-    if (vpsUrl === 'http://localhost:3000' || vpsUrl === 'http://127.0.0.1:3000') {
-      vpsUrl = 'http://localhost:3001';
-    }
+    // Passa pelo proxy de mesma origem (/api/waha) — o browser nunca chama o
+    // WAHA direto: em HTTPS isso dispara Mixed Content.
+    const resultado = await enviarMensagemWaha(cfg, {
+      chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`,
+      text: msg,
+      session: cfg.session_name || 'default',
+    });
 
-    try {
-      const resp = await fetch(`${vpsUrl}/api/sendText`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          ...(cfg.api_key ? { 'X-Api-Key': cfg.api_key } : {})
-        },
-        body: JSON.stringify({ 
-          chatId: e164.includes('@c.us') ? e164 : `${e164}@c.us`, 
-          text: msg,
-          session: cfg.session_name || 'default'
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (resp.ok) {
-        return { ok: true, status: 'Mensagem de fidelização enviada com sucesso!' };
-      }
-      return { ok: false, status: `Motor retornou status ${resp.status}` };
-    } catch (err: any) {
-      return { ok: false, status: err.message };
+    if (resultado.ok) {
+      return { ok: true, status: 'Mensagem de fidelização enviada com sucesso!' };
     }
+    return { ok: false, status: resultado.status };
   }
 
   // ─── Helpers da Agenda, Comandas, Dashboard e Vitrine ─────────────────────────
